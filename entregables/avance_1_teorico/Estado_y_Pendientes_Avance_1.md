@@ -22,7 +22,7 @@
 | `Plan_de_Produccion_FWD.pdf` | Noviembre 2026 | **Disponible.** Guía de referencia para el despliegue futuro; el plan propio aún no inicia. |
 | `Estudio creativo con panel de marketing.png` | 01/12/2026 | **Material nuevo (complementario).** Posterior a `Mockups_Orbita.pdf` y `Libro_de_Marca_Orbita.pdf`. Sin acceso a la landing de Stitch, no se pudo confirmar visualmente si es la imagen final o una referencia anterior; registrada aparte (14.3) y evaluada en coherencia de marca por separado (15.5). |
 | Landing de Stitch e imagen final del encabezado | Posterior al 26/11/2026 | **Material nuevo (complementario) / pendiente de identificación.** No se encontró captura ni exportación local de la landing de Stitch para confirmar visualmente la imagen final ni revisar la pantalla. |
-| Repositorio `orbita` (GitHub) | 03/12/2026 | **En progreso.** Solo contiene el commit inicial con `README.md` vacío. No hay código, SQL, DBML ni exportaciones de n8n. |
+| Repositorio `orbita` (GitHub) | 03/12/2026 | **En progreso.** Ya contiene el primer avance teórico en la rama `main` (commit `2c04d05`, *Add Orbita theoretical advance*). Aún no hay código de la aplicación, base de datos, SQL, DBML ni exportaciones de n8n. |
 
 **Fuentes no encontradas (marcadas como pendientes):**
 - Diagrama ER de dbdiagram o archivo `.dbml` de Órbita.
@@ -43,7 +43,7 @@
 | Alcance híbrido, objetivos, RF, RNF y HU | **Diseñado** | Campañas como núcleo + presencia en IA como módulo M5 de investigación previa. |
 | Mockups base (acceso, roles, M5, Search Console, perfil, móvil) | **Diseñado** | Corresponden al archivo `Mockups_Orbita.pdf` (alcance anterior; base visual vigente). |
 | Libro de marca de Órbita | **Diseñado** | Identidad propia definida. Pendiente unificar tipografía (Newsreader+Inter vs. Inter/Aptos), actualizar misión/visión y añadir favicon, papelería y firma de correo. |
-| Repositorio GitHub | **En progreso** | Creado con `README.md` vacío; faltan ramas `develop` / `feature/*` y estructura de proyecto. |
+| Repositorio GitHub | **En progreso** | Contiene el primer avance teórico en la rama `main` (commit `2c04d05`); faltan ramas `develop` / `feature/*`, estructura de código de la aplicación, base de datos y pruebas. |
 | Diagrama ER (dbdiagram / DBML) y diccionario de datos | **Pendiente** | Solo existe una lista conceptual de entidades en la sección 13 del documento. |
 | Mockups de campañas, tareas, métricas, chat, recordatorios e informes PDF | **Pendiente** | Faltan pantallas en escritorio y móvil, recuperación de contraseña y flujo completo de eliminación de cuenta. |
 | Materiales nuevos de la landing (Stitch e imagen de encabezado) | **En progreso** | Separados de `Mockups_Orbita.pdf` y `Libro_de_Marca_Orbita.pdf`. La imagen final de Stitch queda **pendiente de identificación** por falta de captura/exportación local. Evaluación de coherencia en 15.5 (desviaciones: paleta verde/lila/lima y ausencia de logotipo; la ausencia de personas no se considera desviación por haberse pedido sin mujer). |
