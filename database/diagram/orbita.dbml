@@ -1,0 +1,340 @@
+Enum rol_organizacion {
+  administrador
+  analista
+}
+
+Enum estado_campana {
+  borrador
+  planificacion
+  activa
+  pausada
+  completada
+  cancelada
+}
+
+Enum frecuencia_busqueda {
+  bajo_demanda
+  diaria
+  semanal
+  mensual
+}
+
+Enum estado_busqueda {
+  pendiente
+  en_proceso
+  completada
+  error
+  pausada
+}
+
+Enum rol_mensaje {
+  usuario
+  asistente
+}
+
+Enum estado_alerta {
+  pendiente
+  vista
+  resuelta
+}
+
+Enum tipo_informe {
+  campana
+  competencia
+  analisis_chat
+}
+
+Table organizaciones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nombre varchar(150) [not null]
+  sector varchar(100)
+  pais varchar(100)
+  zona_horaria varchar(60) [not null, default: 'America/Costa_Rica']
+  creada_en timestamptz [not null, default: `now()`]
+}
+
+Table usuarios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nombre varchar(150) [not null]
+  correo varchar(255) [not null, unique]
+  password_hash varchar(255) [not null]
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+}
+
+Table miembros_organizacion {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  usuario_id uuid [not null]
+  rol rol_organizacion [not null, default: 'analista']
+  activo boolean [not null, default: true]
+  agregado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, usuario_id) [unique]
+  }
+}
+
+Table campanas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  creada_por uuid [not null]
+  nombre varchar(180) [not null]
+  descripcion text
+  objetivo text
+  publico_objetivo text
+  estado estado_campana [not null, default: 'borrador']
+  fecha_lanzamiento_aproximada timestamptz
+  fecha_lanzamiento_real timestamptz
+  presupuesto numeric(12,2)
+  moneda char(3)
+  creada_en timestamptz [not null, default: `now()`]
+  actualizada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table canales_campana {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  campana_id uuid [not null]
+  canal varchar(80) [not null]
+  creado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (campana_id, canal) [unique]
+  }
+}
+
+Table tareas_campana {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  campana_id uuid [not null]
+  asignada_a uuid
+  titulo varchar(180) [not null]
+  descripcion text
+  completada boolean [not null, default: false]
+  fecha_limite timestamptz
+  completada_en timestamptz
+  creada_en timestamptz [not null, default: `now()`]
+}
+
+Table analisis_campana {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  campana_id uuid [not null]
+  tipo varchar(40) [not null, note: 'Ejemplos: previo_lanzamiento, resultados, contingencia']
+  periodo_inicio date
+  periodo_fin date
+  resumen text
+  recomendaciones jsonb
+  creado_por uuid
+  creado_en timestamptz [not null, default: `now()`]
+}
+
+Table metricas_campana {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  campana_id uuid [not null]
+  canal varchar(80)
+  nombre_metrica varchar(100) [not null, note: 'Ejemplos: alcance, interacciones, clics, conversiones']
+  valor numeric(16,4) [not null]
+  unidad varchar(40)
+  periodo_inicio date
+  periodo_fin date
+  fuente varchar(180)
+  observada_en timestamptz [not null, default: `now()`]
+}
+
+Table competidores {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  nombre varchar(180) [not null]
+  sitio_web varchar(500)
+  sector varchar(100)
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table busquedas_competencia {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  solicitada_por uuid
+  consulta text [not null]
+  sector varchar(100)
+  mercado varchar(100)
+  periodo_inicio date
+  periodo_fin date
+  frecuencia frecuencia_busqueda [not null, default: 'bajo_demanda']
+  estado estado_busqueda [not null, default: 'pendiente']
+  ultima_busqueda_en timestamptz
+  proxima_busqueda_en timestamptz
+  activa boolean [not null, default: true]
+  creada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table competidores_busqueda {
+  organizacion_id uuid [not null]
+  busqueda_id uuid [not null]
+  competidor_id uuid [not null]
+
+  indexes {
+    (busqueda_id, competidor_id) [pk]
+  }
+}
+
+Table hallazgos_competencia {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  busqueda_id uuid [not null]
+  competidor_id uuid
+  titulo varchar(250)
+  canal varchar(80)
+  resumen_observado text [not null]
+  interpretacion_ia text
+  url_fuente varchar(1000) [not null]
+  publicada_en timestamptz
+  consultada_en timestamptz [not null, default: `now()`]
+}
+
+Table conversaciones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  usuario_id uuid [not null]
+  titulo varchar(180)
+  creada_en timestamptz [not null, default: `now()`]
+  actualizada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table mensajes_chat {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  conversacion_id uuid [not null]
+  rol rol_mensaje [not null]
+  contenido text [not null]
+  contexto_utilizado jsonb
+  creado_en timestamptz [not null, default: `now()`]
+}
+
+Table alertas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  campana_id uuid [not null]
+  asignada_a uuid
+  tipo varchar(60) [not null, note: 'Ejemplo: lanzamiento_proximo_incompleto']
+  mensaje text [not null]
+  estado estado_alerta [not null, default: 'pendiente']
+  programada_para timestamptz [not null]
+  vista_en timestamptz
+  creada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (campana_id, tipo, programada_para) [unique]
+  }
+}
+
+Table informes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  creado_por uuid [not null]
+  campana_id uuid
+  busqueda_competencia_id uuid
+  conversacion_id uuid
+  tipo tipo_informe [not null]
+  titulo varchar(200) [not null]
+  ruta_storage varchar(1000) [not null, note: 'Ruta del PDF en almacenamiento privado; proveedor por definir']
+  formato varchar(10) [not null, default: 'pdf']
+  generado_en timestamptz [not null, default: `now()`]
+
+  checks {
+    `(tipo = 'campana' AND campana_id IS NOT NULL AND busqueda_competencia_id IS NULL AND conversacion_id IS NULL) OR (tipo = 'competencia' AND busqueda_competencia_id IS NOT NULL AND campana_id IS NULL AND conversacion_id IS NULL) OR (tipo = 'analisis_chat' AND conversacion_id IS NOT NULL AND campana_id IS NULL AND busqueda_competencia_id IS NULL)` [name: 'chk_informes_fuente_por_tipo']
+  }
+}
+
+Table aceptaciones_documentos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  organizacion_id uuid
+  tipo_documento varchar(60) [not null, note: 'Ejemplos: terminos_condiciones, politica_privacidad']
+  version_documento varchar(40) [not null]
+  aceptado_en timestamptz [not null, default: `now()`]
+
+  Note: 'Registra aceptaciones de documentos legales. No sustituye controles de autorización del backend; plazo de conservación pendiente de definición.'
+}
+
+Table eventos_auditoria {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  usuario_id uuid
+  accion varchar(100) [not null]
+  entidad varchar(100) [not null]
+  entidad_id uuid
+  resultado varchar(40) [not null]
+  creado_en timestamptz [not null, default: `now()`]
+
+  Note: 'No guardar contraseñas, tokens ni contenido completo de mensajes. No sustituye controles de autorización del backend; plazo de conservación pendiente de definición.'
+}
+
+// Relaciones de usuarios y organizaciones
+Ref: miembros_organizacion.organizacion_id > organizaciones.id
+Ref: miembros_organizacion.usuario_id > usuarios.id
+
+// Relaciones de campañas
+Ref: campanas.organizacion_id > organizaciones.id
+Ref: campanas.creada_por > usuarios.id
+Ref: canales_campana.organizacion_id > organizaciones.id
+Ref: canales_campana.(organizacion_id, campana_id) > campanas.(organizacion_id, id)
+Ref: tareas_campana.organizacion_id > organizaciones.id
+Ref: tareas_campana.(organizacion_id, campana_id) > campanas.(organizacion_id, id)
+Ref: tareas_campana.asignada_a >? usuarios.id
+Ref: analisis_campana.organizacion_id > organizaciones.id
+Ref: analisis_campana.(organizacion_id, campana_id) > campanas.(organizacion_id, id)
+Ref: analisis_campana.creado_por >? usuarios.id
+Ref: metricas_campana.organizacion_id > organizaciones.id
+Ref: metricas_campana.(organizacion_id, campana_id) > campanas.(organizacion_id, id)
+
+// Relaciones de investigación de competencia
+Ref: competidores.organizacion_id > organizaciones.id
+Ref: busquedas_competencia.organizacion_id > organizaciones.id
+Ref: busquedas_competencia.solicitada_por >? usuarios.id
+Ref: competidores_busqueda.organizacion_id > organizaciones.id
+Ref: competidores_busqueda.(organizacion_id, busqueda_id) > busquedas_competencia.(organizacion_id, id)
+Ref: competidores_busqueda.(organizacion_id, competidor_id) > competidores.(organizacion_id, id)
+Ref: hallazgos_competencia.organizacion_id > organizaciones.id
+Ref: hallazgos_competencia.(organizacion_id, busqueda_id) > busquedas_competencia.(organizacion_id, id)
+Ref: hallazgos_competencia.(organizacion_id, competidor_id) >? competidores.(organizacion_id, id)
+
+// Relaciones del chat, alertas e informes
+Ref: conversaciones.organizacion_id > organizaciones.id
+Ref: conversaciones.usuario_id > usuarios.id
+Ref: mensajes_chat.organizacion_id > organizaciones.id
+Ref: mensajes_chat.(organizacion_id, conversacion_id) > conversaciones.(organizacion_id, id)
+Ref: alertas.organizacion_id > organizaciones.id
+Ref: alertas.(organizacion_id, campana_id) > campanas.(organizacion_id, id)
+Ref: alertas.asignada_a >? usuarios.id
+Ref: informes.organizacion_id > organizaciones.id
+Ref: informes.creado_por > usuarios.id
+Ref: informes.(organizacion_id, campana_id) >? campanas.(organizacion_id, id)
+Ref: informes.(organizacion_id, busqueda_competencia_id) >? busquedas_competencia.(organizacion_id, id)
+Ref: informes.(organizacion_id, conversacion_id) >? conversaciones.(organizacion_id, id)
+
+// Relaciones de gobernanza y auditoría
+Ref: aceptaciones_documentos.usuario_id > usuarios.id
+Ref: aceptaciones_documentos.organizacion_id >? organizaciones.id
+Ref: eventos_auditoria.organizacion_id > organizaciones.id
+Ref: eventos_auditoria.usuario_id >? usuarios.id
