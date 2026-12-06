@@ -1,0 +1,140 @@
+const agentModel = require('../models/agentModel');
+const marketTrendsAgent = require('../services/agents/marketTrendsAgent');
+const audienceAgent = require('../services/agents/audienceAgent');
+const competitiveIntelAgent = require('../services/agents/competitiveIntelAgent');
+const geoObserverAgent = require('../services/agents/geoObserverAgent');
+const mentionsEvidenceAgent = require('../services/agents/mentionsEvidenceAgent');
+const campaignMonitorAgent = require('../services/agents/campaignMonitorAgent');
+const strategyAdvisorAgent = require('../services/agents/strategyAdvisorAgent');
+
+const AGENT_CATALOG = [
+  { id: 'market_trends', nombre: 'Investigador de mercado y tendencias', endpoint: 'POST /api/agents/market-trends' },
+  { id: 'audience_analyst', nombre: 'Analista de audiencia', endpoint: 'POST /api/agents/audience' },
+  { id: 'competitive_intel', nombre: 'Inteligencia competitiva', endpoint: 'POST /api/agents/competitive-intel' },
+  { id: 'geo_observer', nombre: 'Ejecutor del Observatorio GEO', endpoint: 'POST /api/agents/geo-observer' },
+  { id: 'mentions_evidence', nombre: 'Analista de menciones y evidencias', endpoint: 'POST /api/agents/mentions-evidence' },
+  { id: 'campaign_monitor', nombre: 'Monitor de salud de campaña', endpoint: 'POST /api/agents/campaign-monitor' },
+  { id: 'conversational_history', nombre: 'Analista conversacional e histórico', endpoint: 'POST /api/conversations/:id/messages' },
+  { id: 'strategy_advisor', nombre: 'Estratega y recomendador', endpoint: 'POST /api/agents/strategy-advisor' },
+];
+
+function orgId(req) {
+  return (req.membership && req.membership.organizacion_id) || req.user.organizacion_id;
+}
+
+function listAgents(req, res) {
+  return res.status(200).json({ items: AGENT_CATALOG });
+}
+
+async function listExecutions(req, res, next) {
+  try {
+    const items = await agentModel.listAiExecutions(orgId(req));
+    return res.status(200).json({ items });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runMarketTrends(req, res, next) {
+  try {
+    const result = await marketTrendsAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      ...req.body,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runAudience(req, res, next) {
+  try {
+    const result = await audienceAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      campanaId: req.body.campana_id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runCompetitiveIntel(req, res, next) {
+  try {
+    const result = await competitiveIntelAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      ...req.body,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runGeoObserver(req, res, next) {
+  try {
+    const result = await geoObserverAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      consultaId: req.body.consulta_id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runMentionsEvidence(req, res, next) {
+  try {
+    const result = await mentionsEvidenceAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      respuestaId: req.body.respuesta_id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runCampaignMonitor(req, res, next) {
+  try {
+    const result = await campaignMonitorAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      campanaId: req.body.campana_id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function runStrategyAdvisor(req, res, next) {
+  try {
+    const result = await strategyAdvisorAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      campanaId: req.body.campana_id,
+      tipo: req.body.tipo || 'contingencia',
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = {
+  listAgents,
+  listExecutions,
+  runMarketTrends,
+  runAudience,
+  runCompetitiveIntel,
+  runGeoObserver,
+  runMentionsEvidence,
+  runCampaignMonitor,
+  runStrategyAdvisor,
+};
