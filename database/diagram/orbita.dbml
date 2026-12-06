@@ -1,6 +1,8 @@
 Enum rol_organizacion {
   administrador
   analista
+  cliente
+  auditor
 }
 
 Enum estado_campana {
@@ -44,6 +46,41 @@ Enum tipo_informe {
   analisis_chat
 }
 
+Enum prominencia_mencion {
+  recomendada
+  comparada
+  secundaria
+  ausente
+}
+
+Enum tono_mencion {
+  positivo
+  neutral
+  negativo
+  mixto
+}
+
+Enum estado_ejecucion_ia {
+  pendiente
+  completada
+  error
+  timeout
+}
+
+Enum tipo_solicitud_datos {
+  acceso
+  rectificacion
+  eliminacion
+  anonimizacion
+}
+
+Enum estado_solicitud_datos {
+  pendiente
+  en_revision
+  completada
+  rechazada
+}
+
 Table organizaciones {
   id uuid [pk, default: `gen_random_uuid()`]
   nombre varchar(150) [not null]
@@ -79,6 +116,7 @@ Table miembros_organizacion {
 Table campanas {
   id uuid [pk, default: `gen_random_uuid()`]
   organizacion_id uuid [not null]
+  marca_id uuid
   creada_por uuid [not null]
   nombre varchar(180) [not null]
   descripcion text
@@ -290,6 +328,122 @@ Table eventos_auditoria {
   Note: 'No guardar contraseñas, tokens ni contenido completo de mensajes. No sustituye controles de autorización del backend; plazo de conservación pendiente de definición.'
 }
 
+Table marcas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  nombre varchar(180) [not null]
+  dominio varchar(500)
+  sector varchar(100)
+  activo boolean [not null, default: true]
+  creada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table metas_campana {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  campana_id uuid [not null]
+  nombre_metrica varchar(100) [not null]
+  valor_objetivo numeric(16,4) [not null]
+  umbral_desviacion_pct numeric(5,2)
+  unidad varchar(40)
+  periodo_inicio date
+  periodo_fin date
+  creada_en timestamptz [not null, default: `now()`]
+}
+
+Table consultas_geo {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  marca_id uuid
+  creada_por uuid
+  texto text [not null]
+  etiquetas jsonb
+  frecuencia frecuencia_busqueda [not null, default: 'bajo_demanda']
+  activa boolean [not null, default: true]
+  creada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table ejecuciones_ia {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  usuario_id uuid
+  agente varchar(80) [not null]
+  proveedor varchar(80) [not null]
+  modelo varchar(120) [not null]
+  parametros_json jsonb
+  estado estado_ejecucion_ia [not null, default: 'pendiente']
+  error_saneado text
+  tokens_entrada int
+  tokens_salida int
+  latencia_ms int
+  creada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table respuestas_geo {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  consulta_id uuid [not null]
+  ejecucion_id uuid [not null]
+  respuesta_cruda text [not null]
+  metadatos_modelo jsonb
+  creada_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organizacion_id, id) [unique]
+  }
+}
+
+Table menciones_geo {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  respuesta_id uuid [not null]
+  es_marca_propia boolean [not null, default: false]
+  marca_id uuid
+  competidor_id uuid
+  prominencia prominencia_mencion [not null]
+  tono tono_mencion [not null]
+  fragmento_evidencia text
+  confianza numeric(4,3)
+  creada_en timestamptz [not null, default: `now()`]
+}
+
+Table fuentes_citadas_geo {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacion_id uuid [not null]
+  respuesta_id uuid [not null]
+  url_fuente varchar(1000)
+  dominio varchar(255)
+  titulo varchar(250)
+  sin_fuente boolean [not null, default: false]
+  creada_en timestamptz [not null, default: `now()`]
+}
+
+Table solicitudes_eliminacion {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  organizacion_id uuid
+  tipo tipo_solicitud_datos [not null]
+  estado estado_solicitud_datos [not null, default: 'pendiente']
+  motivo text
+  solicitada_en timestamptz [not null, default: `now()`]
+  procesada_en timestamptz
+  observacion text
+
+  Note: 'Registra solicitudes de acceso, rectificación, eliminación o anonimización (Ley N.° 8968).'
+}
+
 // Relaciones de usuarios y organizaciones
 Ref: miembros_organizacion.organizacion_id > organizaciones.id
 Ref: miembros_organizacion.usuario_id > usuarios.id
@@ -338,3 +492,25 @@ Ref: aceptaciones_documentos.usuario_id > usuarios.id
 Ref: aceptaciones_documentos.organizacion_id >? organizaciones.id
 Ref: eventos_auditoria.organizacion_id > organizaciones.id
 Ref: eventos_auditoria.usuario_id >? usuarios.id
+Ref: solicitudes_eliminacion.usuario_id > usuarios.id
+Ref: solicitudes_eliminacion.organizacion_id >? organizaciones.id
+
+// Relaciones de marcas, metas y observatorio GEO (v2)
+Ref: marcas.organizacion_id > organizaciones.id
+Ref: campanas.(organizacion_id, marca_id) >? marcas.(organizacion_id, id)
+Ref: metas_campana.organizacion_id > organizaciones.id
+Ref: metas_campana.(organizacion_id, campana_id) > campanas.(organizacion_id, id)
+Ref: consultas_geo.organizacion_id > organizaciones.id
+Ref: consultas_geo.(organizacion_id, marca_id) >? marcas.(organizacion_id, id)
+Ref: consultas_geo.creada_por >? usuarios.id
+Ref: ejecuciones_ia.organizacion_id > organizaciones.id
+Ref: ejecuciones_ia.usuario_id >? usuarios.id
+Ref: respuestas_geo.organizacion_id > organizaciones.id
+Ref: respuestas_geo.(organizacion_id, consulta_id) > consultas_geo.(organizacion_id, id)
+Ref: respuestas_geo.(organizacion_id, ejecucion_id) > ejecuciones_ia.(organizacion_id, id)
+Ref: menciones_geo.organizacion_id > organizaciones.id
+Ref: menciones_geo.(organizacion_id, respuesta_id) > respuestas_geo.(organizacion_id, id)
+Ref: menciones_geo.(organizacion_id, marca_id) >? marcas.(organizacion_id, id)
+Ref: menciones_geo.(organizacion_id, competidor_id) >? competidores.(organizacion_id, id)
+Ref: fuentes_citadas_geo.organizacion_id > organizaciones.id
+Ref: fuentes_citadas_geo.(organizacion_id, respuesta_id) > respuestas_geo.(organizacion_id, id)
