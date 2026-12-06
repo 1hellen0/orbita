@@ -2,7 +2,7 @@
 
 Plataforma conceptual de marketing con inteligencia artificial orientada a ayudar a equipos de marketing a planificar, monitorear y analizar campañas con evidencia.
 
-> **Estado del proyecto:** Primer avance teórico entregado (3 de diciembre de 2026). Este repositorio contiene únicamente documentación de planificación y diseño conceptual; **aún no existe una aplicación funcional, base de datos creada, autenticación operativa, agentes de IA activos ni automatizaciones conectadas.**
+> **Estado del proyecto (4 de diciembre de 2026):** Primer avance teórico entregado (3 de diciembre de 2026) y esquema relacional inicial aplicado y validado en el entorno de desarrollo `orbita dev` (18 tablas, 7 enums, 39 claves foráneas, Data API desactivada y privilegios de tabla revocados para `anon` y `authenticated`; RLS deshabilitado sin políticas). El proyecto principal de producción no se ha modificado. **Todavía no existe una aplicación funcional, backend Express, frontend React, autenticación propia (`bcrypt`/JWT), agentes de IA activos, automatizaciones conectadas ni pruebas implementadas.**
 
 ---
 
@@ -28,19 +28,23 @@ El diseño conceptual contempla agentes de IA especializados con revisión human
 
 ## Estado actual
 
-- **Entregado / en revisión:** Primer avance teórico (3 de diciembre de 2026) con alcance, objetivos, requerimientos, historias de usuario, propuesta de arquitectura, mockups base e identidad de marca.
-- **Pendiente:** Diagrama ER y diccionario de datos, mockups de pantallas nuevas de campañas, implementación del frontend y backend, creación y conexión de la base de datos, autenticación y roles, integraciones de IA y APIs externas, exportación de workflows en n8n, textos legales y pruebas unitarias.
+- **Completado / validado en desarrollo (`orbita dev`):**
+  - Primer avance teórico entregado (3 de diciembre de 2026).
+  - Diagrama ER (`database/diagram/orbita.dbml`), diccionario de datos (`docs/database/diccionario_datos.md`), inventario de datos (`docs/gobernanza/inventario_datos.md`) y ADR de acceso a base de datos (`docs/architecture/ADR-0001-acceso-a-base-de-datos.md`).
+  - Migración inicial aplicada y validada en el entorno de desarrollo `orbita dev` (18 tablas, 7 enums, 39 claves foráneas, 152 columnas verificadas contra el DBML, índices únicos y restricción `chk_informes_fuente_por_tipo`). El proyecto principal de producción no se ha modificado.
+  - Data API de Supabase desactivada en `orbita dev` y segunda migración aplicada revocando todos los privilegios actuales y predeterminados de tabla para `anon` y `authenticated` (RLS permanece deshabilitado y sin políticas; `service_role` se mantiene como credencial privilegiada exclusivamente del lado servidor).
+- **Pendiente:** Mockups de pantallas nuevas de campañas, implementación del frontend React y backend Express, autenticación propia (`bcrypt` y JWT) y autorización por rol/membresía, integraciones de IA y APIs externas, exportación de workflows en `n8n`, textos legales, pruebas unitarias y configuración/despliegue en producción (incluida la decisión sobre RLS antes de producción).
 - **Próximo hito:** Segundo avance obligatorio el 9 de diciembre de 2026.
 
 ## Stack tecnológico propuesto
 
-Según la guía oficial del proyecto final, la arquitectura **propuesta** (aún no creada ni conectada) es la siguiente:
+Según la guía oficial del proyecto final:
 
-| Capa | Tecnología propuesta | Estado |
+| Capa | Tecnología | Estado |
 | :--- | :--- | :--- |
 | Frontend | React | Propuesto (pendiente) |
 | Backend | Node.js con Express (arquitectura por capas) | Propuesto (pendiente) |
-| Base de datos | PostgreSQL (Supabase en evaluación como alojamiento gestionado) | Propuesto (pendiente) |
+| Base de datos | PostgreSQL alojado en Supabase | Esquema aplicado en `orbita dev`; producción pendiente |
 | Autenticación y seguridad | `bcrypt` y `JWT` emitidos y validados desde el backend Express | Propuesto (pendiente) |
 | Automatizaciones | `n8n` (tres workflows de negocio) | Propuesto (pendiente) |
 

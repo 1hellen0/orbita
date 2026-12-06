@@ -1,7 +1,7 @@
 # Diccionario de Datos — Órbita
 
-- **Única fuente:** `database/diagram/orbita.dbml`
-- **Estado del modelo:** Diseñado en DBML (base de datos aún no creada).
+- **Única fuente de diseño:** `database/diagram/orbita.dbml`
+- **Estado del modelo (4 de diciembre de 2026):** Diseñado en DBML y **aplicado y validado en el entorno de desarrollo `orbita dev`** (proyecto principal de producción no modificado). Las 152 columnas coinciden con el DBML en nombre, tipo, nulabilidad y valor predeterminado; claves primarias, claves foráneas, índices únicos y `chk_informes_fuente_por_tipo` están presentes y validados. En `orbita dev`, la Data API de Supabase está desactivada, RLS está deshabilitado sin políticas en las 18 tablas, los privilegios actuales y predeterminados de tabla para `anon` y `authenticated` fueron revocados (cero permisos) y `service_role` se mantiene como credencial privilegiada exclusivamente del lado servidor. La aplicación, el backend Express, el frontend, la autenticación propia (`bcrypt`/JWT) y las pruebas siguen pendientes.
 - **Resumen del esquema:** 7 enums, 18 tablas y 39 relaciones (`Ref:`).
 - **Convenciones:**
   - **Nulable:** `NO` cuando el campo tiene `[not null]` o `[pk]`; `SÍ` cuando no lo declara.
