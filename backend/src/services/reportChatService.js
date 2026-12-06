@@ -1,0 +1,81 @@
+const reportChatModel = require('../models/reportChatModel');
+
+function createError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+async function listConversations({ organizacionId, usuarioId, rol }) {
+  const onlyOwn = rol === 'cliente';
+  return reportChatModel.listConversations(organizacionId, usuarioId, onlyOwn);
+}
+
+async function createConversation({ organizacionId, usuarioId, titulo }) {
+  return reportChatModel.createConversation({ organizacionId, usuarioId, titulo });
+}
+
+async function listMessages({ organizacionId, conversacionId, usuarioId, rol }) {
+  const conv = await reportChatModel.getConversationById(organizacionId, conversacionId);
+  if (!conv) {
+    throw createError(404, 'Conversación no encontrada en esta organización.');
+  }
+  if (rol === 'cliente' && conv.usuario_id !== usuarioId) {
+    throw createError(403, 'Solo puedes consultar tus propias conversaciones.');
+  }
+  return reportChatModel.listMessages(organizacionId, conversacionId);
+}
+
+function validateReportSourceByType({ tipo, campana_id, busqueda_competencia_id, conversacion_id }) {
+  const hasCampana = Boolean(campana_id);
+  const hasBusqueda = Boolean(busqueda_competencia_id);
+  const hasConversacion = Boolean(conversacion_id);
+
+  if (tipo === 'campana' && (!hasCampana || hasBusqueda || hasConversacion)) {
+    throw createError(
+      400,
+      "Un informe de tipo 'campana' requiere únicamente 'campana_id' y debe dejar nulas las otras dos fuentes."
+    );
+  }
+  if (tipo === 'competencia' && (!hasBusqueda || hasCampana || hasConversacion)) {
+    throw createError(
+      400,
+      "Un informe de tipo 'competencia' requiere únicamente 'busqueda_competencia_id' y debe dejar nulas las otras dos fuentes."
+    );
+  }
+  if (tipo === 'analisis_chat' && (!hasConversacion || hasCampana || hasBusqueda)) {
+    throw createError(
+      400,
+      "Un informe de tipo 'analisis_chat' requiere únicamente 'conversacion_id' y debe dejar nulas las otras dos fuentes."
+    );
+  }
+}
+
+async function listReports(organizacionId) {
+  return reportChatModel.listReports(organizacionId);
+}
+
+async function createReport({ organizacionId, creadoPor, payload }) {
+  validateReportSourceByType(payload);
+
+  return reportChatModel.createReport({
+    organizacionId,
+    creadoPor,
+    campanaId: payload.campana_id || null,
+    busquedaCompetenciaId: payload.busqueda_competencia_id || null,
+    conversacionId: payload.conversacion_id || null,
+    tipo: payload.tipo,
+    titulo: payload.titulo,
+    rutaStorage: payload.ruta_storage,
+    formato: payload.formato || 'pdf',
+  });
+}
+
+module.exports = {
+  listConversations,
+  createConversation,
+  listMessages,
+  listReports,
+  createReport,
+  validateReportSourceByType,
+};

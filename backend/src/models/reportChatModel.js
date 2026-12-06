@@ -1,0 +1,109 @@
+const db = require('../config/db');
+
+async function listConversations(organizacionId, usuarioId, onlyOwn = false) {
+  if (onlyOwn) {
+    const result = await db.query(
+      `SELECT id, organizacion_id, usuario_id, titulo, creada_en, actualizada_en
+       FROM conversaciones
+       WHERE organizacion_id = $1 AND usuario_id = $2
+       ORDER BY actualizada_en DESC`,
+      [organizacionId, usuarioId]
+    );
+    return result.rows;
+  }
+  const result = await db.query(
+    `SELECT id, organizacion_id, usuario_id, titulo, creada_en, actualizada_en
+     FROM conversaciones
+     WHERE organizacion_id = $1
+     ORDER BY actualizada_en DESC`,
+    [organizacionId]
+  );
+  return result.rows;
+}
+
+async function getConversationById(organizacionId, id) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, usuario_id, titulo, creada_en, actualizada_en
+     FROM conversaciones
+     WHERE organizacion_id = $1 AND id = $2
+     LIMIT 1`,
+    [organizacionId, id]
+  );
+  return result.rows[0] || null;
+}
+
+async function createConversation({ organizacionId, usuarioId, titulo = null }) {
+  const result = await db.query(
+    `INSERT INTO conversaciones (organizacion_id, usuario_id, titulo)
+     VALUES ($1, $2, $3)
+     RETURNING id, organizacion_id, usuario_id, titulo, creada_en, actualizada_en`,
+    [organizacionId, usuarioId, titulo ? titulo.trim() : null]
+  );
+  return result.rows[0];
+}
+
+async function listMessages(organizacionId, conversacionId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, conversacion_id, rol, contenido, contexto_utilizado, creado_en
+     FROM mensajes_chat
+     WHERE organizacion_id = $1 AND conversacion_id = $2
+     ORDER BY creado_en ASC`,
+    [organizacionId, conversacionId]
+  );
+  return result.rows;
+}
+
+async function listReports(organizacionId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, creado_por, campana_id, busqueda_competencia_id,
+            conversacion_id, tipo, titulo, ruta_storage, formato, generado_en
+     FROM informes
+     WHERE organizacion_id = $1
+     ORDER BY generado_en DESC`,
+    [organizacionId]
+  );
+  return result.rows;
+}
+
+async function createReport({
+  organizacionId,
+  creadoPor,
+  campanaId = null,
+  busquedaCompetenciaId = null,
+  conversacionId = null,
+  tipo,
+  titulo,
+  rutaStorage,
+  formato = 'pdf',
+}) {
+  const result = await db.query(
+    `INSERT INTO informes (
+       organizacion_id, creado_por, campana_id, busqueda_competencia_id,
+       conversacion_id, tipo, titulo, ruta_storage, formato
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, organizacion_id, creado_por, campana_id, busqueda_competencia_id,
+               conversacion_id, tipo, titulo, ruta_storage, formato, generado_en`,
+    [
+      organizacionId,
+      creadoPor,
+      campanaId,
+      busquedaCompetenciaId,
+      conversacionId,
+      tipo,
+      titulo.trim(),
+      rutaStorage.trim(),
+      formato,
+    ]
+  );
+  return result.rows[0];
+}
+
+module.exports = {
+  listConversations,
+  getConversationById,
+  createConversation,
+  listMessages,
+  listReports,
+  createReport,
+};
