@@ -1,4 +1,5 @@
 const reportChatService = require('../services/reportChatService');
+const conversationalHistoryAgent = require('../services/agents/conversationalHistoryAgent');
 
 function orgId(req) {
   return (req.membership && req.membership.organizacion_id) || req.user.organizacion_id;
@@ -44,6 +45,21 @@ async function listMessages(req, res, next) {
   }
 }
 
+async function postMessage(req, res, next) {
+  try {
+    const result = await conversationalHistoryAgent.execute({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      rol: req.user.rol,
+      conversacionId: req.params.id,
+      contenido: req.body.contenido,
+    });
+    return res.status(201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function listReports(req, res, next) {
   try {
     const items = await reportChatService.listReports(orgId(req));
@@ -70,6 +86,7 @@ module.exports = {
   listConversations,
   createConversation,
   listMessages,
+  postMessage,
   listReports,
   createReport,
 };

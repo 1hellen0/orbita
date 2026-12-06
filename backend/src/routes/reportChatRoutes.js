@@ -34,6 +34,14 @@ router.get(
   requireOrgMembership,
   reportChatController.listMessages
 );
+router.post(
+  '/conversations/:id/messages',
+  authJwt,
+  requireRole(...CHAT_WRITE_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'contenido', required: true, type: 'string', minLength: 1 }]),
+  reportChatController.postMessage
+);
 
 router.get(
   '/reports',

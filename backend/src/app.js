@@ -9,6 +9,7 @@ const catalogRoutes = require('./routes/catalogRoutes');
 const campaignRoutes = require('./routes/campaignRoutes');
 const geoRoutes = require('./routes/geoRoutes');
 const reportChatRoutes = require('./routes/reportChatRoutes');
+const agentRoutes = require('./routes/agentRoutes');
 const { errorHandler } = require('./middlewares/errorHandler');
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/governance', governanceRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api', campaignRoutes);
 app.use('/api/geo', geoRoutes);
+app.use('/api/agents', agentRoutes);
 app.use('/api', reportChatRoutes);
 
 app.use((req, res) => {
