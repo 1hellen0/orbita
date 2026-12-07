@@ -21,7 +21,7 @@ const env = {
   aiProvider: process.env.AI_PROVIDER || '',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || '',
-  braveSearchApiKey: process.env.BRAVE_SEARCH_API_KEY || '',
+  tavilyApiKey: process.env.TAVILY_API_KEY || '',
 };
 
 function validateEnv() {

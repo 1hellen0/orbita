@@ -23,7 +23,7 @@ async function callGemini({ prompt, systemInstruction = '', structured = false, 
   const apiKey = process.env.GEMINI_API_KEY || env.geminiApiKey;
   const model = process.env.GEMINI_MODEL || env.geminiModel || DEFAULT_MODEL;
 
-  if (!apiKey) {
+  if (!apiKey || /reemplazar_por_/i.test(apiKey)) {
     throw createProviderError(503, 'El proveedor de IA (Gemini) no está configurado.');
   }
 

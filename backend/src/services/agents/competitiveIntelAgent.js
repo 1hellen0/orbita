@@ -1,6 +1,6 @@
 const { runAgent } = require('../ai/agentRunner');
 const aiProvider = require('../ai/aiProvider');
-const braveSearchClient = require('../integrations/braveSearchClient');
+const tavilySearchClient = require('../integrations/tavilySearchClient');
 const catalogModel = require('../../models/catalogModel');
 const agentModel = require('../../models/agentModel');
 
@@ -19,7 +19,12 @@ async function execute({ organizacionId, usuarioId, consulta, sector = null, mer
         .filter(Boolean)
         .join(' ');
 
-      const rawResults = await braveSearchClient.searchWeb({ query: searchQuery, count: 5 });
+      const searchRes = await tavilySearchClient.searchWeb({ query: searchQuery, maxResults: 5 });
+      const rawResults = (searchRes.results || []).map((r) => ({
+        titulo: r.title,
+        url_fuente: r.url,
+        resumen_observado: r.description,
+      }));
 
       const aiRes = await aiProvider.generateStructured({
         systemInstruction:
