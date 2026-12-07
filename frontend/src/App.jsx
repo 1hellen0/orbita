@@ -10,22 +10,9 @@ import DashboardPage from './pages/DashboardPage';
 import HistoryPage from './pages/HistoryPage';
 import ChatPage from './pages/ChatPage';
 import GeoCompetitorsPage from './pages/GeoCompetitorsPage';
+import CampaignsPage from './pages/CampaignsPage';
+import AuditGovernancePage from './pages/AuditGovernancePage';
 import ProtectedRoute from './routes/ProtectedRoute';
-import AppLayout from './components/AppLayout';
-
-function ModulePlaceholderPage({ title, description }) {
-  return (
-    <AppLayout>
-      <div className="container" style={{ padding: '40px 24px' }}>
-        <div className="card" style={{ background: '#EFE9DC' }}>
-          <div className="eyebrow">MÓDULO EN CONSTRUCCIÓN</div>
-          <h1 className="section-heading">{title}</h1>
-          <p className="card-text">{description}</p>
-        </div>
-      </div>
-    </AppLayout>
-  );
-}
 
 export default function App() {
   return (
@@ -49,10 +36,7 @@ export default function App() {
         path="/campanas"
         element={
           <ProtectedRoute>
-            <ModulePlaceholderPage
-              title="Campañas"
-              description="Gestión de campañas, metas KPI, métricas, alertas y tareas (siguiente fase)."
-            />
+            <CampaignsPage />
           </ProtectedRoute>
         }
       />
@@ -84,10 +68,7 @@ export default function App() {
         path="/auditoria"
         element={
           <ProtectedRoute allowedRoles={['administrador', 'auditor']}>
-            <ModulePlaceholderPage
-              title="Auditoría y Gobernanza"
-              description="Bitácora de eventos de auditoría saneados por organización (siguiente fase)."
-            />
+            <AuditGovernancePage />
           </ProtectedRoute>
         }
       />
