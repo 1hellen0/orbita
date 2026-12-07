@@ -1,0 +1,212 @@
+{
+  "name": "WF-01 Observatorio GEO Programado",
+  "active": false,
+  "nodes": [
+    {
+      "id": "wf01-schedule",
+      "name": "Schedule Trigger (Diario)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 220],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf01-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 400],
+      "parameters": {}
+    },
+    {
+      "id": "wf01-login",
+      "name": "Login Órbita API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORB_API_URL}}/api/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ correo: $env.ORB_N8N_EMAIL, password: $env.ORB_N8N_PASSWORD }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wf01-get-queries",
+      "name": "Obtener Consultas GEO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 260],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.ORB_API_URL}}/api/geo/queries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$json.token}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wf01-filter-active",
+      "name": "Expandir Consultas Activas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 260],
+      "parameters": {
+        "jsCode": "const token = $('Login Órbita API').first().json.token;\nconst items = $input.first().json.items || [];\nreturn items\n  .filter((q) => q.activa === true)\n  .map((q) => ({ json: { consulta_id: q.id, texto: q.texto, token } }));"
+      }
+    },
+    {
+      "id": "wf01-geo-observer",
+      "name": "Agente 4 — Observatorio GEO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 260],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORB_API_URL}}/api/agents/geo-observer",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$json.token}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ consulta_id: $json.consulta_id }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "wf01-mentions-evidence",
+      "name": "Agente 5 — Menciones y Evidencias",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 260],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORB_API_URL}}/api/agents/mentions-evidence",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$('Login Órbita API').first().json.token}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ respuesta_id: $json.respuesta.id }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "wf01-error-handler",
+      "name": "Registrar Error Saneado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1120, 500],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-wf",
+              "name": "workflow",
+              "type": "string",
+              "value": "WF-01 Observatorio GEO Programado"
+            },
+            {
+              "id": "err-status",
+              "name": "estado",
+              "type": "string",
+              "value": "error_controlado"
+            },
+            {
+              "id": "err-msg",
+              "name": "mensaje_saneado",
+              "type": "string",
+              "value": "={{ $json.error?.message || $json.message || 'Fallo al ejecutar paso HTTP en Órbita API' }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Diario)": {
+      "main": [[{ "node": "Login Órbita API", "type": "main", "index": 0 }]]
+    },
+    "Manual Trigger": {
+      "main": [[{ "node": "Login Órbita API", "type": "main", "index": 0 }]]
+    },
+    "Login Órbita API": {
+      "main": [
+        [{ "node": "Obtener Consultas GEO", "type": "main", "index": 0 }],
+        [{ "node": "Registrar Error Saneado", "type": "main", "index": 0 }]
+      ]
+    },
+    "Obtener Consultas GEO": {
+      "main": [
+        [{ "node": "Expandir Consultas Activas", "type": "main", "index": 0 }],
+        [{ "node": "Registrar Error Saneado", "type": "main", "index": 0 }]
+      ]
+    },
+    "Expandir Consultas Activas": {
+      "main": [[{ "node": "Agente 4 — Observatorio GEO", "type": "main", "index": 0 }]]
+    },
+    "Agente 4 — Observatorio GEO": {
+      "main": [
+        [{ "node": "Agente 5 — Menciones y Evidencias", "type": "main", "index": 0 }],
+        [{ "node": "Registrar Error Saneado", "type": "main", "index": 0 }]
+      ]
+    },
+    "Agente 5 — Menciones y Evidencias": {
+      "main": [
+        [],
+        [{ "node": "Registrar Error Saneado", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
