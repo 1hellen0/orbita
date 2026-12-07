@@ -15,6 +15,7 @@ export default function AppLayout({ children }) {
   const navItems = [
     { to: '/dashboard', label: 'Inicio' },
     { to: '/campanas', label: 'Campañas' },
+    { to: '/historial', label: 'Historial' },
     { to: '/geo', label: 'GEO y Competencia' },
     { to: '/chat', label: 'Chat y Agentes' },
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría' }] : []),
