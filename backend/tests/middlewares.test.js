@@ -111,11 +111,16 @@ describe('Middlewares de seguridad y validación', () => {
       expect(next).not.toHaveBeenCalled();
     });
 
-    test('llama next() si el usuario pertenece activamente a la organización', async () => {
+    test('llama next() y actualiza req.user.rol con el rol fresco de la BD', async () => {
       db.query.mockResolvedValueOnce({
-        rows: [{ id: 'm1', organizacion_id: orgId, usuario_id: userId, rol: 'analista', activo: true }],
+        rows: [{ id: 'm1', organizacion_id: orgId, usuario_id: userId, rol: 'cliente', activo: true }],
       });
-      const req = { user: { sub: userId, organizacion_id: orgId }, params: {}, body: {}, query: {} };
+      const req = {
+        user: { sub: userId, organizacion_id: orgId, rol: 'administrador' },
+        params: {},
+        body: {},
+        query: {},
+      };
       const res = createMockRes();
       const next = jest.fn();
 
@@ -123,6 +128,7 @@ describe('Middlewares de seguridad y validación', () => {
 
       expect(next).toHaveBeenCalledTimes(1);
       expect(req.membership.organizacion_id).toBe(orgId);
+      expect(req.user.rol).toBe('cliente');
     });
   });
 
