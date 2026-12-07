@@ -28,7 +28,7 @@ function formatDate(dateStr) {
   }
 }
 
-function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
+function EchoMapSvg({ echoMap, activeBrandName, selectedNodeId, onSelectNode }) {
   const nodes = echoMap?.nodes || [];
   const edges = echoMap?.edges || [];
 
@@ -36,12 +36,12 @@ function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
     const cx = 320;
     const cy = 200;
     const ringRadius = {
-      consulta: 62,
-      respuesta: 112,
-      mencion: 152,
-      marca: 152,
-      competidor: 152,
-      fuente: 182,
+      consulta: 74,
+      respuesta: 120,
+      mencion: 156,
+      marca: 156,
+      competidor: 156,
+      fuente: 184,
     };
 
     const groups = {};
@@ -69,34 +69,47 @@ function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
 
   if (nodes.length === 0) {
     return (
-      <div className="history-empty-box">
-        <p className="card-text">
+      <div className="echo-empty-dark">
+        <p>
           Aún no hay nodos ni relaciones en el Mapa de Ecos. Crea una consulta GEO y ejecuta el
-          Observador GEO (Agente 4) para construir el grafo con evidencia.
+          Observador GEO (Agente 4) para construir la constelación narrativa con evidencia.
         </p>
       </div>
     );
   }
 
   const getNodeColor = (tipo) => {
-    if (tipo === 'consulta') return '#E6FF3A';
-    if (tipo === 'respuesta') return '#CD9BFF';
-    if (tipo === 'fuente') return '#151519';
-    return '#06392C';
+    if (tipo === 'consulta' || tipo === 'marca') return '#F5F0E6';
+    if (tipo === 'respuesta' || tipo === 'mencion' || tipo === 'competidor') return '#CD9BFF';
+    return '#151519';
   };
 
   return (
-    <div className="echo-svg-wrap">
+    <div className="echo-svg-dark-wrap">
       <svg
         viewBox="0 0 640 400"
         className="echo-svg"
         role="img"
         aria-label="Mapa de Ecos orbital interactivo"
       >
-        <circle cx="320" cy="200" r="62" fill="none" stroke="#C8C5CB" strokeDasharray="4 4" />
-        <circle cx="320" cy="200" r="112" fill="none" stroke="#C8C5CB" strokeDasharray="4 4" />
-        <circle cx="320" cy="200" r="152" fill="none" stroke="#C8C5CB" strokeDasharray="4 4" />
-        <circle cx="320" cy="200" r="182" fill="none" stroke="#C8C5CB" strokeDasharray="2 4" />
+        <circle cx="320" cy="200" r="74" fill="none" stroke="rgba(245,240,230,0.2)" strokeDasharray="4 4" />
+        <circle cx="320" cy="200" r="120" fill="none" stroke="rgba(245,240,230,0.18)" strokeDasharray="4 4" />
+        <circle cx="320" cy="200" r="156" fill="none" stroke="rgba(245,240,230,0.16)" strokeDasharray="4 4" />
+        <circle cx="320" cy="200" r="184" fill="none" stroke="rgba(245,240,230,0.12)" strokeDasharray="2 4" />
+
+        {/* Nodo central de la marca activa */}
+        <circle cx="320" cy="200" r="24" fill="#06392C" stroke="#E6FF3A" strokeWidth="2.5" />
+        <text
+          x="320"
+          y="204"
+          textAnchor="middle"
+          fontSize="9"
+          fontFamily="Red Hat Mono, monospace"
+          fill="#E6FF3A"
+          fontWeight="600"
+        >
+          {(activeBrandName || 'ÓRBITA').slice(0, 10)}
+        </text>
 
         {edges.map((edge, idx) => {
           const from = positioned[edge.source || edge.from];
@@ -109,7 +122,7 @@ function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
               y1={from.y}
               x2={to.x}
               y2={to.y}
-              stroke="#06392C"
+              stroke="#CD9BFF"
               strokeOpacity="0.45"
               strokeWidth="1.5"
             />
@@ -129,18 +142,18 @@ function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
               <circle
                 cx={node.x}
                 cy={node.y}
-                r={isSelected ? 14 : 10}
+                r={isSelected ? 13 : 9.5}
                 fill={fill}
-                stroke={isSelected ? '#E6FF3A' : '#151519'}
-                strokeWidth={isSelected ? 3 : 1.5}
+                stroke={isSelected ? '#E6FF3A' : '#F5F0E6'}
+                strokeWidth={isSelected ? 3 : 1.4}
               />
               <text
                 x={node.x}
-                y={node.y + 22}
+                y={node.y + 21}
                 textAnchor="middle"
                 fontSize="9.5"
                 fontFamily="Red Hat Mono, monospace"
-                fill="#151519"
+                fill="#F5F0E6"
               >
                 {(node.label || node.etiqueta || tipo).slice(0, 14)}
               </text>
@@ -172,6 +185,7 @@ export default function GeoCompetitorsPage() {
 
   const [showQueryDrawer, setShowQueryDrawer] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [echoFilter, setEchoFilter] = useState('todos'); // 'todos' | 'solido' | 'sin_eco'
 
   // Forms
   const [newBrand, setNewBrand] = useState('');
@@ -267,7 +281,15 @@ export default function GeoCompetitorsPage() {
 
   const totalObserved = queries.length;
   const citedCount = observedItems.filter((item) => item.hasBrandMention).length;
-  const firstGap = observedItems.find((item) => !item.hasBrandMention) || null;
+  const gapItems = observedItems.filter((item) => !item.hasBrandMention);
+  const firstGap = gapItems[0] || null;
+  const activeBrandName = brands[0]?.nombre || orgName;
+
+  const filteredEchoCards = useMemo(() => {
+    if (echoFilter === 'solido') return observedItems.filter((i) => i.hasBrandMention);
+    if (echoFilter === 'sin_eco') return observedItems.filter((i) => !i.hasBrandMention);
+    return observedItems;
+  }, [observedItems, echoFilter]);
 
   const latestAiConclusion =
     intelResult ||
@@ -791,38 +813,200 @@ export default function GeoCompetitorsPage() {
           </div>
         </section>
 
-        {/* Mapa de Ecos orbital SVG interactivo */}
-        <section id="mapa-de-ecos" ref={echoSectionRef} className="dash-section">
+        {/* Mapa de Ecos (Diseño Stitch) */}
+        <section id="mapa-ecos" ref={echoSectionRef} className="dash-section">
           <div className="eyebrow">
-            <Radar size={15} /> MAPA DE ECOS INTERACTIVO
+            <Radar size={15} /> MAPA DE ECOS · CONSTELACIÓN NARRATIVA
           </div>
-          <h2 className="section-heading" style={{ fontSize: '1.55rem', marginBottom: 14 }}>
-            Conexiones entre consultas, respuestas, marcas y fuentes
+          <h2 className="section-heading" style={{ fontSize: '1.65rem', marginBottom: 14 }}>
+            Mapa de Ecos
           </h2>
-          <div className="card">
-            <div className="card-step">
-              {echoMap?.nodes?.length || 0} nodos · {echoMap?.edges?.length || 0} conexiones
-            </div>
-            <EchoMapSvg
-              echoMap={echoMap}
-              selectedNodeId={selectedNode?.id}
-              onSelectNode={(node) => setSelectedNode(node)}
-            />
-            {selectedNode && (
-              <div className="echo-node-detail">
-                <div className="card-step">
-                  Evidencia del nodo seleccionado ({selectedNode.tipo || selectedNode.type})
+
+          {/* Barra de filtros pill */}
+          <div className="camp-filter-tabs" role="tablist" aria-label="Filtrar ecos y narrativas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={echoFilter === 'todos'}
+              className={`camp-tab-pill ${echoFilter === 'todos' ? 'active' : ''}`}
+              onClick={() => setEchoFilter('todos')}
+            >
+              Todos los temas ({observedItems.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={echoFilter === 'solido'}
+              className={`camp-tab-pill ${echoFilter === 'solido' ? 'active' : ''}`}
+              onClick={() => setEchoFilter('solido')}
+            >
+              Eco sólido ({citedCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={echoFilter === 'sin_eco'}
+              className={`camp-tab-pill ${echoFilter === 'sin_eco' ? 'active' : ''}`}
+              onClick={() => setEchoFilter('sin_eco')}
+            >
+              Sin eco en tu web ({gapItems.length})
+            </button>
+          </div>
+
+          {/* Bloque principal 2 columnas (8 / 4) */}
+          <div className="echo-stitch-grid">
+            {/* Izquierda: Constelación narrativa (#06392C) */}
+            <div className="echo-constellation-card">
+              <div className="echo-constellation-head">
+                <div>
+                  <div className="login-roles-label">CONSTELACIÓN NARRATIVA</div>
+                  <h3 className="stitch-camp-title text-light">
+                    Dónde resuena cada relato de marca
+                  </h3>
                 </div>
-                <strong>{selectedNode.label || selectedNode.etiqueta || selectedNode.id}</strong>
-                {selectedNode.url && <p className="hero-note">Fuente: {selectedNode.url}</p>}
-                {selectedNode.resumen && (
-                  <p className="card-text" style={{ marginTop: 4 }}>
-                    {selectedNode.resumen}
-                  </p>
+                <div className="echo-legend">
+                  <span className="echo-legend-item">
+                    <span className="confirm-volt-dot" aria-hidden="true" /> Eco propio
+                  </span>
+                  <span className="echo-legend-item">
+                    <span className="echo-dot-lilac" aria-hidden="true" /> Terceros / IA
+                  </span>
+                </div>
+              </div>
+
+              {/* Desktop SVG */}
+              <div className="echo-desktop-only">
+                <EchoMapSvg
+                  echoMap={echoMap}
+                  activeBrandName={activeBrandName}
+                  selectedNodeId={selectedNode?.id}
+                  onSelectNode={(node) => setSelectedNode(node)}
+                />
+              </div>
+
+              {/* Mobile compact 2-col grid */}
+              <div className="echo-mobile-only">
+                {(echoMap?.nodes || []).length === 0 ? (
+                  <div className="echo-empty-dark">
+                    <p>Aún no hay nodos registrados en el Mapa de Ecos.</p>
+                  </div>
+                ) : (
+                  <div className="echo-mobile-grid">
+                    {(echoMap?.nodes || []).map((node) => (
+                      <button
+                        key={node.id}
+                        type="button"
+                        className={`echo-mobile-node ${selectedNode?.id === node.id ? 'active' : ''}`}
+                        onClick={() => setSelectedNode(node)}
+                      >
+                        <span className="echo-mobile-type">{node.tipo || node.type}</span>
+                        <strong>{node.label || node.etiqueta || node.id}</strong>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
-            )}
+
+              {selectedNode && (
+                <div className="echo-selected-dark">
+                  <div className="login-roles-label">
+                    NODO SELECCIONADO ({selectedNode.tipo || selectedNode.type})
+                  </div>
+                  <strong>{selectedNode.label || selectedNode.etiqueta || selectedNode.id}</strong>
+                  {selectedNode.url && (
+                    <p className="stitch-meta-light">Fuente: {selectedNode.url}</p>
+                  )}
+                </div>
+              )}
+
+              <div className="echo-constellation-footer">
+                <span className="stitch-meta-light">
+                  {echoMap?.nodes?.length || 0} nodos · {echoMap?.edges?.length || 0} conexiones
+                  {echoMap?.summary?.total_menciones != null
+                    ? ` · ${echoMap.summary.total_menciones} menciones`
+                    : ''}
+                </span>
+                <button
+                  type="button"
+                  className="stitch-link-light"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                >
+                  Volver a Observatorio GEO ↑
+                </button>
+              </div>
+            </div>
+
+            {/* Derecha: Prioridad editorial */}
+            <aside className="echo-priority-card">
+              <div className="dash-camp-top">
+                <span className="card-step" style={{ marginBottom: 0 }}>
+                  PRIORIDAD EDITORIAL
+                </span>
+                <span className="status-pill status-pill-volt">
+                  {gapItems.length} hueco{gapItems.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <h3 className="stitch-camp-title">Dónde falta tu voz</h3>
+
+              {gapItems.length === 0 ? (
+                <p className="card-text">
+                  No hay brechas pendientes detectadas en las consultas actuales.
+                </p>
+              ) : (
+                <ul className="dash-context-list">
+                  {gapItems.slice(0, 4).map((g) => (
+                    <li key={g.id}>
+                      <strong>“{g.consulta}”</strong>
+                      <span className="hero-note">Sin mención directa en última lectura</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <Link to="/chat" className="btn btn-primary btn-pill" style={{ width: '100%' }}>
+                Redactar borrador en chat →
+              </Link>
+            </aside>
           </div>
+
+          {/* Grilla inferior de ecos filtrables */}
+          {filteredEchoCards.length > 0 && (
+            <div className="grid-2" style={{ marginTop: 22 }}>
+              {filteredEchoCards.map((item) => (
+                <article
+                  key={item.id}
+                  className={
+                    item.hasBrandMention
+                      ? 'geo-editorial-card'
+                      : 'geo-editorial-card stitch-camp-ink-border'
+                  }
+                >
+                  <div className="dash-camp-top">
+                    <span
+                      className={
+                        item.hasBrandMention
+                          ? 'status-pill status-pill-lilac'
+                          : 'status-pill status-pill-volt'
+                      }
+                    >
+                      {item.hasBrandMention ? 'Eco sólido' : 'Sin eco en tu web'}
+                    </span>
+                    <span className="dash-camp-date">{formatDate(item.fecha)}</span>
+                  </div>
+                  <h3 className="geo-question-title">“{item.consulta}”</h3>
+                  <div className="stitch-quick-links">
+                    <Link to="/campanas" className="inline-link">
+                      Vincular a Campañas →
+                    </Link>
+                    <Link to="/chat" className="inline-link">
+                      Trabajar en Chat →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </AppLayout>
