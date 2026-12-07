@@ -6,7 +6,7 @@ const { env } = require('../src/config/env');
 const app = require('../src/app');
 
 jest.mock('../src/services/ai/aiProvider');
-jest.mock('../src/services/integrations/braveSearchClient');
+jest.mock('../src/services/integrations/tavilySearchClient');
 jest.mock('../src/models/agentModel');
 jest.mock('../src/models/campaignModel');
 jest.mock('../src/models/catalogModel');
@@ -15,7 +15,7 @@ jest.mock('../src/services/geoService');
 jest.mock('../src/config/db', () => ({ query: jest.fn() }));
 
 const aiProvider = require('../src/services/ai/aiProvider');
-const braveSearchClient = require('../src/services/integrations/braveSearchClient');
+const tavilySearchClient = require('../src/services/integrations/tavilySearchClient');
 const agentModel = require('../src/models/agentModel');
 const campaignModel = require('../src/models/campaignModel');
 const catalogModel = require('../src/models/catalogModel');
@@ -43,9 +43,13 @@ describe('Los 8 agentes especializados y RBAC', () => {
   });
 
   test('Agente 1 (marketTrends) y Agente 2 (audience) devuelven resultados estructurados con revisión humana', async () => {
-    braveSearchClient.searchWeb.mockResolvedValueOnce([
-      { titulo: 'Nota', url_fuente: 'https://example.org/n1', resumen_observado: 'Dato real' },
-    ]);
+    tavilySearchClient.searchWeb.mockResolvedValueOnce({
+      query: 'SaaS',
+      results: [
+        { title: 'Nota', url: 'https://example.org/n1', description: 'Dato real' },
+      ],
+      total: 1,
+    });
     aiProvider.generateStructured.mockResolvedValueOnce({
       data: { resumen: 'Tendencia', tendencias: [{ titulo: 'T1', url_fuente: 'https://example.org/n1' }] },
       provider: 'gemini',
@@ -69,9 +73,13 @@ describe('Los 8 agentes especializados y RBAC', () => {
 
   test('Agente 3 (competitiveIntel) separa resumen_observado con url_fuente de interpretacion_ia', async () => {
     catalogModel.listCompetitors.mockResolvedValueOnce([{ id: 'c1', nombre: 'Alfa' }]);
-    braveSearchClient.searchWeb.mockResolvedValueOnce([
-      { titulo: 'Anuncio Alfa', url_fuente: 'https://alfa.example/promo', resumen_observado: '20% descuento' },
-    ]);
+    tavilySearchClient.searchWeb.mockResolvedValueOnce({
+      query: 'promos B2B Alfa',
+      results: [
+        { title: 'Anuncio Alfa', url: 'https://alfa.example/promo', description: '20% descuento' },
+      ],
+      total: 1,
+    });
     aiProvider.generateStructured.mockResolvedValueOnce({
       data: { interpretaciones: [{ url_fuente: 'https://alfa.example/promo', interpretacion_ia: 'Enfoque en precio', canal: 'web' }] },
       provider: 'gemini',
