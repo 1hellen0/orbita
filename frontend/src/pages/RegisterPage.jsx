@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
@@ -10,8 +10,8 @@ export default function RegisterPage() {
   const [form, setForm] = useState({
     nombre: '',
     correo: '',
-    password: '',
     organizacion_nombre: '',
+    password: '',
     acepta_terminos: false,
     acepta_privacidad: false,
   });
@@ -38,23 +38,22 @@ export default function RegisterPage() {
     }
 
     if (!form.acepta_terminos || !form.acepta_privacidad) {
-      setError('Debes aceptar los Términos y Condiciones y la Política de Privacidad para continuar.');
+      setError(
+        'Debes aceptar los Términos y Condiciones y la Política de Privacidad para continuar.'
+      );
       return;
     }
 
     setSubmitting(true);
     try {
-      const payload = {
+      await register({
         nombre: form.nombre.trim(),
         correo: form.correo.trim(),
+        organizacion_nombre: form.organizacion_nombre.trim(),
         password: form.password,
         acepta_terminos: true,
         acepta_privacidad: true,
-      };
-      if (form.organizacion_nombre.trim()) {
-        payload.organizacion_nombre = form.organizacion_nombre.trim();
-      }
-      await register(payload);
+      });
       setRegistered(true);
     } catch (err) {
       setError(err.message || 'No se pudo crear la cuenta. Revisa los datos ingresados.');
@@ -71,221 +70,215 @@ export default function RegisterPage() {
             <BrandLogo />
           </Link>
           <div className="header-actions" style={{ display: 'flex' }}>
-            <Link to="/" className="btn btn-secondary">
-              <ArrowLeft size={16} />
-              Volver a la landing
+            <Link to="/login" className="btn btn-secondary">
+              Ya tengo cuenta · Iniciar sesión
             </Link>
           </div>
         </div>
       </header>
 
       <main className="base-main editorial-grid-bg">
-        {registered ? (
-          <div className="container welcome-shell">
-            <div className="login-card-frame">
-              <div className="login-layer-lilac" aria-hidden="true" />
-              <section
-                className="login-card welcome-card"
-                role="status"
-                aria-live="polite"
-                aria-labelledby="welcome-heading"
-              >
-                <div className="welcome-badge">
-                  <CheckCircle2 size={20} color="#06392C" />
-                  <span>ESPACIO CREADO · BIENVENIDA</span>
-                </div>
-                <h1 id="welcome-heading" className="confirm-title">
-                  ¡Bienvenido a Órbita! Gracias por elegirnos.
-                </h1>
-                <p className="confirm-lead">
-                  Qué gusto tenerte aquí. Tu espacio ya está listo para que explores las señales de
-                  tu audiencia, sigas a tu competencia y planifiques tu próxima campaña con
-                  claridad.
-                </p>
-                <div className="welcome-actions">
-                  <Link to="/dashboard" className="btn btn-primary btn-pill welcome-primary-btn">
-                    Ir a mi espacio <ArrowRight size={16} />
-                  </Link>
-                  <Link to="/" className="inline-link welcome-secondary-link">
-                    Volver a la landing
-                  </Link>
-                </div>
-              </section>
-            </div>
-          </div>
-        ) : (
         <div className="container auth-grid">
+          {/* Columna izquierda */}
           <div className="auth-intro">
-            <div className="eyebrow">
-              <UserPlus size={14} />
-              CREAR ESPACIO PRIVADO EN ÓRBITA
+            <div className="login-volt-pill">
+              <span className="login-pill-dot-emerald" aria-hidden="true" />
+              Crear cuenta · Espacio seguro
             </div>
-            <h1 className="contact-title">Empieza con evidencia trazable desde el día uno.</h1>
+
+            <h1 className="contact-title">Crea el espacio privado de tu organización.</h1>
             <p className="contact-lead">
-              Al registrarte creamos tu espacio privado de organización con rol de administrador,
-              listo para gestionar campañas, el Observatorio GEO y el historial de aprendizajes.
+              Cada cuenta en Órbita opera en un entorno aislado por organización, con control de
+              acceso por rol y trazabilidad completa de consentimiento conforme a la Ley N.° 8968.
             </p>
-            <div className="contact-notes">
-              <div className="contact-note-item">
-                <span className="card-step">Consentimiento informado</span>
-                <p className="card-text">
-                  Registramos la fecha de aceptación de términos y privacidad conforme a la Ley N.°
-                  8968 de Costa Rica.
-                </p>
+
+            <div className="login-roles-card">
+              <div className="login-roles-header">
+                <span className="confirm-volt-dot" aria-hidden="true" />
+                <span className="login-roles-label">ESPACIO DEDICADO</span>
               </div>
-              <div className="contact-note-item">
-                <span className="card-step">Control total de tus datos</span>
-                <p className="card-text">
-                  Podrás solicitar la eliminación o anonimización de tu cuenta en cualquier momento
-                  desde tu perfil.
-                </p>
-              </div>
+              <p className="login-roles-text" style={{ marginBottom: 0 }}>
+                Tu organización mantiene completamente separados sus <strong>campañas</strong>,{' '}
+                <strong>métricas</strong>, <strong>consultas GEO</strong> y{' '}
+                <strong>chat de marketing</strong>. Ninguna otra organización puede ver ni cruzar tu
+                información.
+              </p>
             </div>
           </div>
 
-          <div className="contact-panel">
-            <h2 className="section-heading" style={{ fontSize: '1.7rem', marginBottom: 6 }}>
-              Crear cuenta
-            </h2>
-            <p className="card-text" style={{ marginBottom: 20 }}>
-              Completa tus datos para habilitar tu espacio en Órbita.
-            </p>
+          {/* Columna derecha con plano posterior Lila Suave */}
+          <div className="login-card-frame">
+            <div className="login-layer-lilac" aria-hidden="true" />
 
-            {error && (
-              <div className="form-alert form-alert-error" role="alert">
-                {error}
-              </div>
-            )}
-
-            <form className="contact-form" onSubmit={handleSubmit}>
-              <div className="form-field">
-                <label htmlFor="reg-nombre" className="form-label">
-                  Nombre completo *
-                </label>
-                <input
-                  id="reg-nombre"
-                  name="nombre"
-                  type="text"
-                  required
-                  minLength={2}
-                  className="form-input"
-                  placeholder="Ej. Carlos Rojas"
-                  value={form.nombre}
-                  onChange={handleChange}
-                />
+            <div className="login-card">
+              <div className="login-card-header">
+                <span className="login-card-eyebrow">ALTA DE ORGANIZACIÓN</span>
+                <span className="login-brand-pill">
+                  <span className="confirm-volt-dot" aria-hidden="true" />
+                  Órbita
+                </span>
               </div>
 
-              <div className="form-field">
-                <label htmlFor="reg-correo" className="form-label">
-                  Correo electrónico *
-                </label>
-                <input
-                  id="reg-correo"
-                  name="correo"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  className="form-input"
-                  placeholder="carlos@organizacion.com"
-                  value={form.correo}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="reg-password" className="form-label">
-                  Contraseña (mínimo 8 caracteres) *
-                </label>
-                <div className="password-field">
-                  <input
-                    id="reg-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    autoComplete="new-password"
-                    className="form-input"
-                    placeholder="Mínimo 8 caracteres"
-                    value={form.password}
-                    onChange={handleChange}
-                  />
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="reg-org" className="form-label">
-                  Nombre de la organización / espacio (opcional)
-                </label>
-                <input
-                  id="reg-org"
-                  name="organizacion_nombre"
-                  type="text"
-                  className="form-input"
-                  placeholder="Ej. Estudio Turístico Arenal"
-                  value={form.organizacion_nombre}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="checkbox-group">
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    name="acepta_terminos"
-                    required
-                    checked={form.acepta_terminos}
-                    onChange={handleChange}
-                  />
-                  <span>
-                    Acepto los{' '}
-                    <Link to="/legal" className="inline-link">
-                      Términos y Condiciones
-                    </Link>{' '}
-                    de uso de Órbita. *
-                  </span>
-                </label>
-
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    name="acepta_privacidad"
-                    required
-                    checked={form.acepta_privacidad}
-                    onChange={handleChange}
-                  />
-                  <span>
-                    Acepto la{' '}
-                    <Link to="/legal" className="inline-link">
-                      Política de Privacidad (Ley N.° 8968 de Costa Rica)
+              {registered ? (
+                <div role="status" aria-live="polite">
+                  <div className="welcome-badge">
+                    <CheckCircle2 size={20} color="#06392C" />
+                    <span>ESPACIO CREADO · BIENVENIDA</span>
+                  </div>
+                  <h2 className="confirm-title" style={{ fontSize: '1.9rem' }}>
+                    ¡Bienvenido a Órbita! Tu cuenta quedó lista.
+                  </h2>
+                  <p className="confirm-lead">
+                    Qué gusto tenerte aquí. Tu espacio ya está listo para que explores las señales
+                    de tu audiencia, sigas a tu competencia y planifiques tu próxima campaña con
+                    claridad.
+                  </p>
+                  <div className="welcome-actions">
+                    <Link to="/dashboard" className="btn btn-primary btn-pill welcome-primary-btn">
+                      Ir a mi espacio <ArrowRight size={16} />
                     </Link>
-                    . *
-                  </span>
-                </label>
-              </div>
+                    <Link to="/" className="inline-link welcome-secondary-link">
+                      Volver a la landing
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {error && (
+                    <div className="form-alert form-alert-error" role="alert">
+                      {error}
+                    </div>
+                  )}
 
-              <button type="submit" className="btn btn-primary contact-submit" disabled={submitting}>
-                {submitting ? 'Creando tu espacio...' : 'Crear cuenta en Órbita'}
-                {!submitting && <ArrowRight size={16} />}
-              </button>
-            </form>
+                  <form className="contact-form" onSubmit={handleSubmit}>
+                    <div className="form-field">
+                      <label htmlFor="reg-nombre" className="form-label">
+                        Nombre completo *
+                      </label>
+                      <input
+                        id="reg-nombre"
+                        name="nombre"
+                        type="text"
+                        required
+                        minLength={2}
+                        className="form-input"
+                        placeholder="Ej. Carlos Rojas"
+                        value={form.nombre}
+                        onChange={handleChange}
+                      />
+                    </div>
 
-            <p className="auth-switch">
-              ¿Ya tienes cuenta?{' '}
-              <Link to="/login" className="inline-link">
-                Iniciar sesión
-              </Link>
-            </p>
+                    <div className="form-field">
+                      <label htmlFor="reg-correo" className="form-label">
+                        Correo electrónico *
+                      </label>
+                      <input
+                        id="reg-correo"
+                        name="correo"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        className="form-input"
+                        placeholder="carlos@organizacion.com"
+                        value={form.correo}
+                        onChange={handleChange}
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor="reg-org" className="form-label">
+                        Nombre de la organización *
+                      </label>
+                      <input
+                        id="reg-org"
+                        name="organizacion_nombre"
+                        type="text"
+                        required
+                        minLength={2}
+                        className="form-input"
+                        placeholder="Ej. Estudio Turístico Arenal"
+                        value={form.organizacion_nombre}
+                        onChange={handleChange}
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor="reg-password" className="form-label">
+                        Contraseña (mínimo 8 caracteres) *
+                      </label>
+                      <div className="password-field">
+                        <input
+                          id="reg-password"
+                          name="password"
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          minLength={8}
+                          autoComplete="new-password"
+                          className="form-input"
+                          placeholder="Mínimo 8 caracteres"
+                          value={form.password}
+                          onChange={handleChange}
+                        />
+                        <button
+                          type="button"
+                          className="password-toggle"
+                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          onClick={() => setShowPassword((prev) => !prev)}
+                        >
+                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="checkbox-group">
+                      <label className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          name="acepta_terminos"
+                          required
+                          checked={form.acepta_terminos}
+                          onChange={handleChange}
+                        />
+                        <span>
+                          Acepto los{' '}
+                          <Link to="/legal" className="inline-link">
+                            Términos y Condiciones
+                          </Link>{' '}
+                          de uso de Órbita. *
+                        </span>
+                      </label>
+
+                      <label className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          name="acepta_privacidad"
+                          required
+                          checked={form.acepta_privacidad}
+                          onChange={handleChange}
+                        />
+                        <span>
+                          Acepto la{' '}
+                          <Link to="/legal" className="inline-link">
+                            Política de Privacidad (Ley N.° 8968 de Costa Rica)
+                          </Link>
+                          . *
+                        </span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-pill contact-submit"
+                      disabled={submitting}
+                    >
+                      {submitting ? 'Creando tu espacio...' : 'Crear cuenta →'}
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
           </div>
         </div>
-        )}
       </main>
 
       <footer className="site-footer">
@@ -294,8 +287,8 @@ export default function RegisterPage() {
             <BrandLogo size="sm" />
           </Link>
           <div className="footer-links">
+            <Link to="/">Volver a la landing</Link>
             <Link to="/legal">Privacidad y términos</Link>
-            <Link to="/contacto">Contacto</Link>
           </div>
         </div>
       </footer>
