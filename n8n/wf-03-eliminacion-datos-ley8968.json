@@ -1,0 +1,183 @@
+{
+  "name": "WF-03 Eliminación de Datos Ley 8968",
+  "active": false,
+  "nodes": [
+    {
+      "id": "wf03-webhook",
+      "name": "Webhook Solicitud de Eliminación",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "orbita-deletion-request",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "wf03-validate",
+      "name": "Validar Payload (correo, password, motivo)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-correo",
+              "leftValue": "={{ $json.body?.correo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "cond-password",
+              "leftValue": "={{ $json.body?.password }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "cond-motivo",
+              "leftValue": "={{ $json.body?.motivo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf03-login",
+      "name": "Verificar Identidad (Login)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 220],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORB_API_URL}}/api/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ correo: $json.body.correo, password: $json.body.password }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wf03-delete",
+      "name": "Ejecutar Eliminación / Anonimización",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1040, 180],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORB_API_URL}}/api/governance/deletion-requests",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$json.token}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ password: $('Webhook Solicitud de Eliminación').first().json.body.password, motivo: $('Webhook Solicitud de Eliminación').first().json.body.motivo }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wf03-resp-ok",
+      "name": "Responder 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1320, 160],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, mensaje: $json.mensaje || 'Solicitud de eliminación procesada.', solicitud_id: $json.solicitud?.id || null }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "wf03-resp-400",
+      "name": "Responder 400 Datos Incompletos",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [760, 440],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Los campos correo, password y motivo son obligatorios.' }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "wf03-resp-401",
+      "name": "Responder 401 Error Saneado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1320, 360],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'No se pudo verificar la identidad o procesar la solicitud.' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Solicitud de Eliminación": {
+      "main": [[{ "node": "Validar Payload (correo, password, motivo)", "type": "main", "index": 0 }]]
+    },
+    "Validar Payload (correo, password, motivo)": {
+      "main": [
+        [{ "node": "Verificar Identidad (Login)", "type": "main", "index": 0 }],
+        [{ "node": "Responder 400 Datos Incompletos", "type": "main", "index": 0 }]
+      ]
+    },
+    "Verificar Identidad (Login)": {
+      "main": [
+        [{ "node": "Ejecutar Eliminación / Anonimización", "type": "main", "index": 0 }],
+        [{ "node": "Responder 401 Error Saneado", "type": "main", "index": 0 }]
+      ]
+    },
+    "Ejecutar Eliminación / Anonimización": {
+      "main": [
+        [{ "node": "Responder 200 OK", "type": "main", "index": 0 }],
+        [{ "node": "Responder 401 Error Saneado", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
