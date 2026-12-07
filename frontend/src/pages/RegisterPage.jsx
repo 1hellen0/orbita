@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
 export default function RegisterPage() {
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const [form, setForm] = useState({
     nombre: '',
@@ -18,6 +17,7 @@ export default function RegisterPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [registered, setRegistered] = useState(false);
   const [error, setError] = useState('');
 
   const handleChange = (event) => {
@@ -55,7 +55,7 @@ export default function RegisterPage() {
         payload.organizacion_nombre = form.organizacion_nombre.trim();
       }
       await register(payload);
-      navigate('/dashboard', { replace: true });
+      setRegistered(true);
     } catch (err) {
       setError(err.message || 'No se pudo crear la cuenta. Revisa los datos ingresados.');
     } finally {
@@ -80,6 +80,40 @@ export default function RegisterPage() {
       </header>
 
       <main className="base-main editorial-grid-bg">
+        {registered ? (
+          <div className="container welcome-shell">
+            <div className="login-card-frame">
+              <div className="login-layer-lilac" aria-hidden="true" />
+              <section
+                className="login-card welcome-card"
+                role="status"
+                aria-live="polite"
+                aria-labelledby="welcome-heading"
+              >
+                <div className="welcome-badge">
+                  <CheckCircle2 size={20} color="#06392C" />
+                  <span>ESPACIO CREADO · BIENVENIDA</span>
+                </div>
+                <h1 id="welcome-heading" className="confirm-title">
+                  ¡Bienvenido a Órbita! Gracias por elegirnos.
+                </h1>
+                <p className="confirm-lead">
+                  Qué gusto tenerte aquí. Tu espacio ya está listo para que explores las señales de
+                  tu audiencia, sigas a tu competencia y planifiques tu próxima campaña con
+                  claridad.
+                </p>
+                <div className="welcome-actions">
+                  <Link to="/dashboard" className="btn btn-primary btn-pill welcome-primary-btn">
+                    Ir a mi espacio <ArrowRight size={16} />
+                  </Link>
+                  <Link to="/" className="inline-link welcome-secondary-link">
+                    Volver a la landing
+                  </Link>
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : (
         <div className="container auth-grid">
           <div className="auth-intro">
             <div className="eyebrow">
@@ -251,6 +285,7 @@ export default function RegisterPage() {
             </p>
           </div>
         </div>
+        )}
       </main>
 
       <footer className="site-footer">
