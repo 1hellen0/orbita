@@ -2279,6 +2279,66 @@ img {
   }
 }
 
+/* Campaigns & Audit Pages */
+.camp-blocks {
+  display: grid;
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.camp-block {
+  padding-top: 16px;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.camp-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.camp-advisor-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.audit-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.audit-table th,
+.audit-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.audit-table th {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--verde-esmeralda);
+  background: var(--surface-low);
+}
+
+.mono-cell {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .grid-3,
