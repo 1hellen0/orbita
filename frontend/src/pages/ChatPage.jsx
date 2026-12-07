@@ -156,8 +156,8 @@ export default function ChatPage() {
         setMessages((prev) => [...prev, userBubble]);
         setInput('');
 
-        const res = await agentsApi.runAgent('market-research', {
-          consulta: text,
+        const res = await agentsApi.runAgent('market-trends', {
+          sector: text,
           tema: text,
           ...(selectedCampaignId ? { campana_id: selectedCampaignId } : {}),
         });
