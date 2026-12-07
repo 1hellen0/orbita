@@ -15,11 +15,12 @@ async function createDeletionRequest(
   { usuarioId, organizacionId = null, tipo = 'eliminacion', estado = 'completada', motivo = null, observacion = null },
   client = db
 ) {
+  const isCompleted = estado === 'completada';
   const result = await client.query(
     `INSERT INTO solicitudes_eliminacion (usuario_id, organizacion_id, tipo, estado, motivo, procesada_en, observacion)
-     VALUES ($1, $2, $3, $4, $5, CASE WHEN $4 = 'completada' THEN now() ELSE NULL END, $6)
+     VALUES ($1, $2, $3, $4, $5, CASE WHEN $7::boolean THEN now() ELSE NULL END, $6)
      RETURNING id, usuario_id, organizacion_id, tipo, estado, motivo, solicitada_en, procesada_en, observacion`,
-    [usuarioId, organizacionId, tipo, estado, motivo, observacion]
+    [usuarioId, organizacionId, tipo, estado, motivo, observacion, isCompleted]
   );
   return result.rows[0];
 }
