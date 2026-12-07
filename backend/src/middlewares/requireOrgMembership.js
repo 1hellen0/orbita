@@ -31,6 +31,9 @@ async function requireOrgMembership(req, res, next) {
     }
 
     req.membership = result.rows[0];
+    if (req.user && req.membership.rol) {
+      req.user.rol = req.membership.rol;
+    }
     return next();
   } catch (err) {
     return next(err);

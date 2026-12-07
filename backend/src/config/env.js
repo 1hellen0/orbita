@@ -21,6 +21,8 @@ const env = {
   aiProvider: process.env.AI_PROVIDER || '',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || '',
+  deepseekApiKey: process.env.DEEPSEEK_API_KEY || '',
+  deepseekModel: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
   tavilyApiKey: process.env.TAVILY_API_KEY || '',
 };
 

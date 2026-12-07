@@ -1,9 +1,21 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const authController = require('../controllers/authController');
 const { authJwt } = require('../middlewares/authJwt');
 const { validateBody } = require('../middlewares/validateRequest');
 
 const router = express.Router();
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    error: 'Demasiados intentos de inicio de sesión. Intenta nuevamente en unos minutos.',
+  },
+});
 
 router.post(
   '/register',
@@ -20,6 +32,7 @@ router.post(
 
 router.post(
   '/login',
+  loginLimiter,
   validateBody([
     { field: 'correo', required: true, type: 'email' },
     { field: 'password', required: true, type: 'string', minLength: 1 },
