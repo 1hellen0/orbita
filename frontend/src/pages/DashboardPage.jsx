@@ -308,6 +308,9 @@ export default function DashboardPage() {
               <h2 className="section-heading">Campañas de {orgName}</h2>
             </div>
             <div className="dash-section-links">
+              <Link to="/historial" className="btn btn-secondary">
+                Abrir historial completo
+              </Link>
               <Link to="/campanas" className="btn btn-secondary">
                 Ver todas
               </Link>

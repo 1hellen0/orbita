@@ -7,6 +7,7 @@ import RecoverPasswordPage from './pages/RecoverPasswordPage';
 import LegalPage from './pages/LegalPage';
 import ProfilePrivacyPage from './pages/ProfilePrivacyPage';
 import DashboardPage from './pages/DashboardPage';
+import HistoryPage from './pages/HistoryPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 
@@ -50,6 +51,14 @@ export default function App() {
               title="Campañas"
               description="Gestión de campañas, metas KPI, métricas, alertas y tareas (siguiente fase)."
             />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/historial"
+        element={
+          <ProtectedRoute>
+            <HistoryPage />
           </ProtectedRoute>
         }
       />
