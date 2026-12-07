@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Play,
   Layers,
+  X,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
@@ -92,13 +93,11 @@ function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
         role="img"
         aria-label="Mapa de Ecos orbital interactivo"
       >
-        {/* Anillos orbitales */}
         <circle cx="320" cy="200" r="62" fill="none" stroke="#C8C5CB" strokeDasharray="4 4" />
         <circle cx="320" cy="200" r="112" fill="none" stroke="#C8C5CB" strokeDasharray="4 4" />
         <circle cx="320" cy="200" r="152" fill="none" stroke="#C8C5CB" strokeDasharray="4 4" />
         <circle cx="320" cy="200" r="182" fill="none" stroke="#C8C5CB" strokeDasharray="2 4" />
 
-        {/* Aristas */}
         {edges.map((edge, idx) => {
           const from = positioned[edge.source || edge.from];
           const to = positioned[edge.target || edge.to];
@@ -117,7 +116,6 @@ function EchoMapSvg({ echoMap, selectedNodeId, onSelectNode }) {
           );
         })}
 
-        {/* Nodos */}
         {Object.values(positioned).map((node) => {
           const tipo = node.tipo || node.type || 'consulta';
           const isSelected = selectedNodeId === node.id;
@@ -159,6 +157,9 @@ export default function GeoCompetitorsPage() {
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const orgName = user?.organizacion_nombre || 'Mi organización';
 
+  const queryInputRef = useRef(null);
+  const echoSectionRef = useRef(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -169,10 +170,10 @@ export default function GeoCompetitorsPage() {
   const [executions, setExecutions] = useState([]);
   const [echoMap, setEchoMap] = useState({ nodes: [], edges: [], summary: {} });
 
-  const [tab, setTab] = useState('hallazgos'); // 'hallazgos' | 'sin_cambios'
+  const [showQueryDrawer, setShowQueryDrawer] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
 
-  // Mini-forms state
+  // Forms
   const [newBrand, setNewBrand] = useState('');
   const [newCompetitor, setNewCompetitor] = useState('');
   const [newQueryText, setNewQueryText] = useState('');
@@ -225,7 +226,7 @@ export default function GeoCompetitorsPage() {
         setEchoMap(mapRes.value);
       }
     } catch (err) {
-      setError(err.message || 'No se pudo cargar Competencia y Observatorio GEO.');
+      setError(err.message || 'No se pudo cargar el Observatorio GEO.');
     } finally {
       setLoading(false);
     }
@@ -234,6 +235,56 @@ export default function GeoCompetitorsPage() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  // Build observed answers combining queries and executions
+  const observedItems = useMemo(() => {
+    const brandNames = brands.map((b) => (b.nombre || '').toLowerCase()).filter(Boolean);
+
+    return queries.map((q) => {
+      const relatedExec = executions.find(
+        (ex) => ex.consulta_id === q.id || ex.texto_consulta === q.texto_consulta
+      );
+      const responseText = relatedExec?.respuesta_texto || relatedExec?.respuesta || '';
+      const lowerResp = responseText.toLowerCase();
+      const hasBrandMention =
+        Boolean(relatedExec?.mencion_marca) ||
+        (brandNames.length > 0 && brandNames.some((bn) => lowerResp.includes(bn)));
+      const sources = relatedExec?.fuentes || relatedExec?.urls || [];
+
+      return {
+        id: q.id,
+        consulta: q.texto_consulta || q.prompt || 'Consulta GEO',
+        frecuencia: q.frecuencia || 'bajo_demanda',
+        ejecucion: relatedExec || null,
+        responseId: relatedExec?.respuesta_id || relatedExec?.id || null,
+        responseText,
+        hasBrandMention,
+        sources: Array.isArray(sources) ? sources : [],
+        fecha: relatedExec?.ejecutado_en || relatedExec?.creado_en || q.creado_en,
+      };
+    });
+  }, [queries, executions, brands]);
+
+  const totalObserved = queries.length;
+  const citedCount = observedItems.filter((item) => item.hasBrandMention).length;
+  const firstGap = observedItems.find((item) => !item.hasBrandMention) || null;
+
+  const latestAiConclusion =
+    intelResult ||
+    executions.find((ex) => ex.resumen || ex.interpretacion)?.resumen ||
+    executions.find((ex) => ex.resumen || ex.interpretacion)?.interpretacion ||
+    null;
+
+  const handleFocusNewQuery = () => {
+    setShowQueryDrawer(true);
+    setTimeout(() => {
+      queryInputRef.current?.focus();
+    }, 60);
+  };
+
+  const handleScrollToEchoMap = () => {
+    echoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleAddBrand = async (e) => {
     e.preventDefault();
@@ -283,6 +334,7 @@ export default function GeoCompetitorsPage() {
         frecuencia: newQueryFreq,
       });
       setNewQueryText('');
+      setShowQueryDrawer(false);
       setNotice('Consulta GEO registrada correctamente.');
       await loadAll();
     } catch (err) {
@@ -298,7 +350,6 @@ export default function GeoCompetitorsPage() {
     setBusyAction('intel');
     setError('');
     setNotice('');
-    setIntelResult(null);
     try {
       const res = await agentsApi.runAgent('competitive-intel', {
         consulta: intelPrompt.trim(),
@@ -307,6 +358,7 @@ export default function GeoCompetitorsPage() {
       setIntelResult(
         out?.resumen || (typeof out === 'string' ? out : JSON.stringify(out, null, 2))
       );
+      setNotice('Análisis de Inteligencia Competitiva (Agente 3) completado.');
     } catch (err) {
       setError(
         err.message || 'No se pudo ejecutar Inteligencia Competitiva (verifica claves de IA/Tavily).'
@@ -348,36 +400,38 @@ export default function GeoCompetitorsPage() {
     }
   };
 
-  const withFindings = executions.filter(
-    (ex) => Boolean(ex.respuesta_texto || ex.respuesta || ex.menciones?.length)
-  );
-  const withoutChanges = executions.filter(
-    (ex) => !ex.respuesta_texto && !ex.respuesta && !(ex.menciones && ex.menciones.length)
-  );
-  const visibleExecutions = tab === 'hallazgos' ? withFindings : withoutChanges;
-
   return (
     <AppLayout>
       <div className="container dash-container">
-        {/* Cabecera */}
+        {/* Cabecera editorial */}
         <section className="dash-header">
           <div>
-            <div className="eyebrow">{orgName}</div>
-            <h1 className="dash-title">Competencia y Observatorio GEO</h1>
+            <div className="eyebrow">{orgName} · VISIBILIDAD CON EVIDENCIA</div>
+            <h1 className="dash-title">Observatorio GEO</h1>
             <p className="dash-subtitle">
-              Observa cómo responden los modelos de IA sobre tu marca y tus competidores, separando
-              siempre el dato observado de la interpretación.
+              Separamos de forma estricta las citas públicas observadas en respuestas reales de las
+              sugerencias generadas por la IA de Órbita.
             </p>
           </div>
           <div className="dash-header-actions">
             {!canWrite && (
               <span className="readonly-badge">
-                <Lock size={14} /> Modo solo lectura ({user?.rol})
+                <Lock size={14} /> Solo lectura ({user?.rol})
               </span>
             )}
-            <Link to="/chat" className="btn btn-primary btn-pill">
-              Investigar en el chat <ArrowRight size={16} />
-            </Link>
+            {canWrite ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                onClick={handleFocusNewQuery}
+              >
+                <Plus size={16} /> Consultar nueva pregunta
+              </button>
+            ) : (
+              <Link to="/chat" className="btn btn-primary btn-pill">
+                Consultar en el chat <ArrowRight size={16} />
+              </Link>
+            )}
           </div>
         </section>
 
@@ -392,16 +446,261 @@ export default function GeoCompetitorsPage() {
           </div>
         )}
 
-        {/* SECCIÓN A — Seguimiento de Competencia y Marcas (5 cols / 7 cols) */}
-        <section className="geo-grid-a">
-          {/* Panel izquierdo (#EFE9DC) */}
-          <div className="card" style={{ background: '#EFE9DC', display: 'grid', gap: 20 }}>
-            <div>
+        {/* Drawer rápido para crear consulta GEO */}
+        {canWrite && showQueryDrawer && (
+          <form className="card camp-create-drawer" onSubmit={handleCreateQuery}>
+            <div className="history-detail-head" style={{ paddingBottom: 12, marginBottom: 14 }}>
+              <div className="card-step" style={{ marginBottom: 0 }}>
+                REGISTRAR NUEVA CONSULTA GEO
+              </div>
+              <button
+                type="button"
+                className="qr-modal-close"
+                aria-label="Cerrar formulario GEO"
+                onClick={() => setShowQueryDrawer(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="camp-create-row">
+              <input
+                ref={queryInputRef}
+                type="text"
+                required
+                className="form-input"
+                placeholder="Ej. Mejores opciones de hospedaje sostenible en Costa Rica"
+                value={newQueryText}
+                onChange={(e) => setNewQueryText(e.target.value)}
+              />
+              <select
+                className="form-input"
+                style={{ maxWidth: 180 }}
+                value={newQueryFreq}
+                onChange={(e) => setNewQueryFreq(e.target.value)}
+              >
+                <option value="bajo_demanda">Bajo demanda</option>
+                <option value="diaria">Diaria</option>
+                <option value="semanal">Semanal</option>
+                <option value="mensual">Mensual</option>
+              </select>
+              <button
+                type="submit"
+                className="btn btn-primary btn-pill"
+                disabled={busyAction === 'query'}
+              >
+                {busyAction === 'query' ? 'Guardando...' : 'Guardar consulta'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Resumen GEO en 3 bloques (4+4+4 desktop, 2 cols en móvil para las 2 primeras) */}
+        <section className="geo-summary-grid" aria-label="Resumen del Observatorio GEO">
+          <article className="geo-kpi-card geo-kpi-emerald">
+            <div className="card-step" style={{ color: '#E6FF3A' }}>
+              CONSULTAS OBSERVADAS
+            </div>
+            <div className="dash-kpi-number">{loading ? '—' : totalObserved}</div>
+            <p className="geo-kpi-caption">
+              Preguntas registradas para seguimiento de tu organización.
+            </p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-lilac">
+            <div className="card-step" style={{ color: '#151519' }}>
+              PRESENCIA EN CITAS PÚBLICAS
+            </div>
+            <div className="dash-kpi-number">
+              {loading ? '—' : `${citedCount} de ${totalObserved}`}
+            </div>
+            <p className="geo-kpi-caption">
+              Consultas donde tu marca aparece mencionada o citada.
+            </p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-paper geo-kpi-gap">
+            <div className="card-step">BRECHA PRINCIPAL DETECTADA</div>
+            {loading ? (
+              <p className="card-text">Calculando brechas...</p>
+            ) : totalObserved === 0 ? (
+              <p className="card-text">
+                Aún no hay consultas GEO registradas para evaluar brechas de visibilidad.
+              </p>
+            ) : firstGap ? (
+              <>
+                <strong className="geo-gap-title">“{firstGap.consulta}”</strong>
+                <p className="card-text" style={{ fontSize: '0.84rem', marginTop: 4 }}>
+                  Sin mención directa detectada en la lectura más reciente.
+                </p>
+              </>
+            ) : (
+              <p className="card-text">
+                Todas las consultas observadas registran presencia de marca hasta el momento.
+              </p>
+            )}
+          </article>
+        </section>
+
+        {/* Sección principal en 2 columnas (7 cols izq + 5 cols der) */}
+        <section className="geo-main-split">
+          {/* Izquierda: Respuestas observadas en fuentes públicas */}
+          <div className="geo-observed-col">
+            <div className="eyebrow">EVIDENCIA OBSERVADA</div>
+            <h2 className="section-heading" style={{ fontSize: '1.65rem', marginBottom: 16 }}>
+              Respuestas observadas en fuentes públicas
+            </h2>
+
+            {loading ? (
+              <p className="hero-note">Cargando lecturas GEO...</p>
+            ) : observedItems.length === 0 ? (
+              <div className="card dash-empty">
+                <h3 className="card-title">Aún no hay consultas GEO observadas</h3>
+                <p className="card-text" style={{ marginBottom: 16 }}>
+                  Registra tu primera pregunta GEO para observar respuestas y fuentes citadas.
+                </p>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-pill"
+                    onClick={handleFocusNewQuery}
+                  >
+                    <Plus size={15} /> Registrar primera consulta
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="geo-observed-list">
+                {observedItems.map((item) => (
+                  <article key={item.id} className="geo-editorial-card">
+                    <div className="dash-camp-top">
+                      <span
+                        className={
+                          item.hasBrandMention
+                            ? 'status-pill status-pill-lilac'
+                            : 'status-pill status-pill-volt'
+                        }
+                      >
+                        {item.hasBrandMention ? 'Citado' : 'Sin mención directa'}
+                      </span>
+                      <span className="dash-camp-date">
+                        Última lectura: {formatDate(item.fecha)}
+                      </span>
+                    </div>
+
+                    <h3 className="geo-question-title">“{item.consulta}”</h3>
+
+                    {item.responseText && (
+                      <p className="card-text" style={{ fontSize: '0.88rem' }}>
+                        {item.responseText.slice(0, 220)}
+                        {item.responseText.length > 220 ? '…' : ''}
+                      </p>
+                    )}
+
+                    <div className="geo-sources-row">
+                      {item.sources.length > 0 ? (
+                        item.sources.map((src, idx) => (
+                          <a
+                            key={idx}
+                            href={typeof src === 'string' ? src : src.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="pill"
+                          >
+                            <ExternalLink size={12} style={{ marginRight: 4 }} />
+                            {typeof src === 'string' ? src : src.dominio || src.url}
+                          </a>
+                        ))
+                      ) : (
+                        <span className="pill">sin_fuente</span>
+                      )}
+                    </div>
+
+                    <div className="geo-card-footer">
+                      <div className="stitch-quick-links">
+                        <Link to="/chat" className="inline-link">
+                          Analizar en chat →
+                        </Link>
+                        <button
+                          type="button"
+                          className="login-forgot-link"
+                          onClick={handleScrollToEchoMap}
+                        >
+                          Ver en Mapa de Ecos →
+                        </button>
+                      </div>
+
+                      {canWrite && (
+                        <div className="dash-section-links">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-pill"
+                            style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                            disabled={busyAction === `geo-${item.id}`}
+                            onClick={() => handleRunGeoObserver(item.id)}
+                          >
+                            <Play size={12} />
+                            {busyAction === `geo-${item.id}` ? 'Observando...' : 'Agente 4'}
+                          </button>
+                          {item.responseId && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-pill"
+                              style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                              disabled={busyAction === `mentions-${item.responseId}`}
+                              onClick={() => handleRunMentionsEvidence(item.responseId)}
+                            >
+                              <Layers size={12} />
+                              {busyAction === `mentions-${item.responseId}` ? '...' : 'Agente 5'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Derecha: Aside destacado Conclusión de Órbita (IA) */}
+          <aside className="geo-ai-aside" aria-label="Conclusión de Órbita IA">
+            <div className="geo-ai-aside-head">
+              <span className="geo-ai-mono-label">
+                <Sparkles size={15} /> Conclusión de Órbita (IA)
+              </span>
+              <span className="geo-review-pill">Sujeta a revisión</span>
+            </div>
+
+            {latestAiConclusion ? (
+              <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
+                {latestAiConclusion}
+              </p>
+            ) : (
+              <p className="login-roles-text">
+                Aún no hay una conclusión generada por los agentes GEO o de competencia. Ejecuta el
+                Agente 4 (Observador GEO), Agente 5 (Menciones) o Agente 3 (Inteligencia
+                Competitiva) para obtener una síntesis trazable.
+              </p>
+            )}
+
+            <Link to="/campanas" className="btn btn-volt btn-pill" style={{ width: '100%' }}>
+              Vincular a Campañas →
+            </Link>
+          </aside>
+        </section>
+
+        {/* Controles de Marcas, Competidores y Agente 3 */}
+        <section className="dash-section" style={{ marginTop: 40 }}>
+          <div className="eyebrow">MARCAS, COMPETIDORES E INTELIGENCIA</div>
+          <h2 className="section-heading" style={{ fontSize: '1.55rem', marginBottom: 16 }}>
+            Entorno competitivo observado
+          </h2>
+
+          <div className="grid-3">
+            <div className="card" style={{ background: '#EFE9DC' }}>
               <div className="card-step">Marcas propias ({brands.length})</div>
               {brands.length === 0 ? (
-                <p className="card-text" style={{ fontSize: '0.86rem' }}>
-                  Aún no hay marcas registradas.
-                </p>
+                <p className="card-text">Sin marcas registradas.</p>
               ) : (
                 <div className="audience-pills">
                   {brands.map((b) => (
@@ -431,12 +730,10 @@ export default function GeoCompetitorsPage() {
               )}
             </div>
 
-            <div>
+            <div className="card" style={{ background: '#EFE9DC' }}>
               <div className="card-step">Competidores observados ({competitors.length})</div>
               {competitors.length === 0 ? (
-                <p className="card-text" style={{ fontSize: '0.86rem' }}>
-                  Aún no hay competidores registrados.
-                </p>
+                <p className="card-text">Sin competidores registrados.</p>
               ) : (
                 <div className="audience-pills">
                   {competitors.map((c) => (
@@ -466,41 +763,10 @@ export default function GeoCompetitorsPage() {
               )}
             </div>
 
-            {canWrite && (
-              <>
-                <form className="geo-subform" onSubmit={handleCreateQuery}>
-                  <div className="card-step">Configurar consulta GEO</div>
-                  <input
-                    type="text"
-                    required
-                    className="form-input"
-                    placeholder="Ej. Mejores ecolodges sostenibles en Costa Rica"
-                    value={newQueryText}
-                    onChange={(e) => setNewQueryText(e.target.value)}
-                  />
-                  <div className="geo-inline-form">
-                    <select
-                      className="form-input"
-                      value={newQueryFreq}
-                      onChange={(e) => setNewQueryFreq(e.target.value)}
-                    >
-                      <option value="bajo_demanda">Bajo demanda</option>
-                      <option value="diaria">Diaria</option>
-                      <option value="semanal">Semanal</option>
-                      <option value="mensual">Mensual</option>
-                    </select>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled={busyAction === 'query'}
-                    >
-                      Guardar
-                    </button>
-                  </div>
-                </form>
-
-                <form className="geo-subform" onSubmit={handleRunCompetitiveIntel}>
-                  <div className="card-step">Agente 3 · Inteligencia Competitiva</div>
+            <div className="card" style={{ background: '#EFE9DC' }}>
+              <div className="card-step">Agente 3 · Inteligencia Competitiva</div>
+              {canWrite ? (
+                <form style={{ display: 'grid', gap: 10 }} onSubmit={handleRunCompetitiveIntel}>
                   <input
                     type="text"
                     required
@@ -518,189 +784,44 @@ export default function GeoCompetitorsPage() {
                     {busyAction === 'intel' ? 'Analizando...' : 'Ejecutar Agente 3'}
                   </button>
                 </form>
-
-                {intelResult && (
-                  <div className="history-ai-box">
-                    <div className="login-roles-label" style={{ marginBottom: 6 }}>
-                      RESULTADO AGENTE 3 (SUJETO A REVISIÓN)
-                    </div>
-                    <p className="login-roles-text" style={{ whiteSpace: 'pre-line', marginBottom: 0 }}>
-                      {intelResult}
-                    </p>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Panel derecho: Ejecuciones con Tabs */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="geo-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'hallazgos'}
-                className={`chat-mode-btn ${tab === 'hallazgos' ? 'active' : ''}`}
-                onClick={() => setTab('hallazgos')}
-              >
-                Con hallazgos ({withFindings.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'sin_cambios'}
-                className={`chat-mode-btn ${tab === 'sin_cambios' ? 'active' : ''}`}
-                onClick={() => setTab('sin_cambios')}
-              >
-                Sin cambios nuevos ({withoutChanges.length})
-              </button>
+              ) : (
+                <p className="card-text">Disponible solo para roles administrador y analista.</p>
+              )}
             </div>
-
-            {loading ? (
-              <p className="hero-note">Cargando ejecuciones GEO...</p>
-            ) : visibleExecutions.length === 0 ? (
-              <div className="history-empty-box">
-                <p className="card-text">
-                  No hay ejecuciones en esta pestaña todavía. Ejecuta una consulta GEO para
-                  registrar hallazgos con fuente y fecha.
-                </p>
-              </div>
-            ) : (
-              <div className="geo-exec-list">
-                {visibleExecutions.map((ex) => {
-                  const urls = ex.fuentes || ex.urls || [];
-                  const responseId = ex.respuesta_id || ex.id;
-                  return (
-                    <article key={ex.id} className="geo-exec-card">
-                      <div className="dash-camp-top">
-                        <span className="status-pill status-pill-lilac">
-                          {ex.modelo || 'Modelo IA'}
-                        </span>
-                        <span className="dash-camp-date">
-                          {formatDate(ex.ejecutado_en || ex.creado_en)}
-                        </span>
-                      </div>
-                      <h3 className="card-title" style={{ fontSize: '1.05rem', marginTop: 6 }}>
-                        {ex.texto_consulta || ex.consulta || 'Ejecución GEO'}
-                      </h3>
-                      <div className="geo-observed-box">
-                        <div className="card-step">Dato / Respuesta observada</div>
-                        <p className="card-text">
-                          {ex.respuesta_texto || ex.respuesta || 'Sin texto de respuesta registrado.'}
-                        </p>
-                      </div>
-                      <div className="geo-sources-row">
-                        {Array.isArray(urls) && urls.length > 0 ? (
-                          urls.map((u, i) => (
-                            <a
-                              key={i}
-                              href={typeof u === 'string' ? u : u.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="pill"
-                            >
-                              <ExternalLink size={12} style={{ marginRight: 4 }} />
-                              {typeof u === 'string' ? u : u.dominio || u.url}
-                            </a>
-                          ))
-                        ) : (
-                          <span className="pill">sin_fuente</span>
-                        )}
-                      </div>
-                      {canWrite && responseId && (
-                        <div style={{ marginTop: 10 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: '6px 12px', fontSize: '0.78rem' }}
-                            disabled={busyAction === `mentions-${responseId}`}
-                            onClick={() => handleRunMentionsEvidence(responseId)}
-                          >
-                            <Layers size={14} />
-                            {busyAction === `mentions-${responseId}`
-                              ? 'Extrayendo...'
-                              : 'Analizar menciones (Agente 5)'}
-                          </button>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </section>
 
-        {/* SECCIÓN B — Observatorio GEO y Mapa de Ecos */}
-        <section className="dash-section" style={{ marginTop: 36 }}>
+        {/* Mapa de Ecos orbital SVG interactivo */}
+        <section id="mapa-de-ecos" ref={echoSectionRef} className="dash-section">
           <div className="eyebrow">
-            <Radar size={15} />
-            OBSERVATORIO GEO · MAPA DE ECOS
+            <Radar size={15} /> MAPA DE ECOS INTERACTIVO
           </div>
-          <h2 className="section-heading">Consultas programadas y Mapa de Ecos</h2>
-
-          <div className="geo-grid-b">
-            {/* Lista de consultas GEO */}
-            <div className="card">
-              <div className="card-step">Consultas GEO ({queries.length})</div>
-              {queries.length === 0 ? (
-                <p className="card-text">
-                  Aún no hay consultas GEO registradas. Crea una en el panel superior.
-                </p>
-              ) : (
-                <div className="geo-query-list">
-                  {queries.map((q) => (
-                    <div key={q.id} className="geo-query-item">
-                      <div>
-                        <strong>{q.texto_consulta || q.prompt}</strong>
-                        <div className="hero-note">Frecuencia: {q.frecuencia || 'bajo_demanda'}</div>
-                      </div>
-                      {canWrite && (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-pill"
-                          style={{ padding: '6px 12px', fontSize: '0.78rem' }}
-                          disabled={busyAction === `geo-${q.id}`}
-                          onClick={() => handleRunGeoObserver(q.id)}
-                        >
-                          <Play size={13} />
-                          {busyAction === `geo-${q.id}` ? 'Ejecutando...' : 'Observar (Agente 4)'}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+          <h2 className="section-heading" style={{ fontSize: '1.55rem', marginBottom: 14 }}>
+            Conexiones entre consultas, respuestas, marcas y fuentes
+          </h2>
+          <div className="card">
+            <div className="card-step">
+              {echoMap?.nodes?.length || 0} nodos · {echoMap?.edges?.length || 0} conexiones
             </div>
-
-            {/* Mapa de Ecos SVG interactivo */}
-            <div className="card">
-              <div className="card-step">
-                Mapa de Ecos interactivo ({echoMap?.nodes?.length || 0} nodos ·{' '}
-                {echoMap?.edges?.length || 0} conexiones)
+            <EchoMapSvg
+              echoMap={echoMap}
+              selectedNodeId={selectedNode?.id}
+              onSelectNode={(node) => setSelectedNode(node)}
+            />
+            {selectedNode && (
+              <div className="echo-node-detail">
+                <div className="card-step">
+                  Evidencia del nodo seleccionado ({selectedNode.tipo || selectedNode.type})
+                </div>
+                <strong>{selectedNode.label || selectedNode.etiqueta || selectedNode.id}</strong>
+                {selectedNode.url && <p className="hero-note">Fuente: {selectedNode.url}</p>}
+                {selectedNode.resumen && (
+                  <p className="card-text" style={{ marginTop: 4 }}>
+                    {selectedNode.resumen}
+                  </p>
+                )}
               </div>
-              <EchoMapSvg
-                echoMap={echoMap}
-                selectedNodeId={selectedNode?.id}
-                onSelectNode={(node) => setSelectedNode(node)}
-              />
-              {selectedNode && (
-                <div className="echo-node-detail">
-                  <div className="card-step">
-                    Evidencia del nodo seleccionado ({selectedNode.tipo || selectedNode.type})
-                  </div>
-                  <strong>{selectedNode.label || selectedNode.etiqueta || selectedNode.id}</strong>
-                  {selectedNode.url && (
-                    <p className="hero-note">Fuente: {selectedNode.url}</p>
-                  )}
-                  {selectedNode.resumen && (
-                    <p className="card-text" style={{ marginTop: 4 }}>
-                      {selectedNode.resumen}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </section>
       </div>
