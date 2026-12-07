@@ -85,4 +85,65 @@ export const api = {
     }),
 };
 
+export const campaignsApi = {
+  list: () => api.get('/campaigns'),
+  getById: (id) => api.get(`/campaigns/${id}`),
+  create: (payload) => api.post('/campaigns', payload),
+  update: (id, payload) => api.patch(`/campaigns/${id}`, payload),
+  listTasks: (id) => api.get(`/campaigns/${id}/tasks`),
+  createTask: (id, payload) => api.post(`/campaigns/${id}/tasks`, payload),
+  updateTask: (id, taskId, payload) => api.patch(`/campaigns/${id}/tasks/${taskId}`, payload),
+  listGoals: (id) => api.get(`/campaigns/${id}/goals`),
+  createGoal: (id, payload) => api.post(`/campaigns/${id}/goals`, payload),
+  listMetrics: (id) => api.get(`/campaigns/${id}/metrics`),
+  createMetric: (id, payload) => api.post(`/campaigns/${id}/metrics`, payload),
+  listAlerts: (id) => api.get(`/campaigns/${id}/alerts`),
+  updateAlertStatus: (alertId, estado) => api.patch(`/alerts/${alertId}/status`, { estado }),
+};
+
+export const brandsApi = {
+  list: () => api.get('/brands'),
+  create: (payload) => api.post('/brands', payload),
+};
+
+export const competitorsApi = {
+  list: () => api.get('/competitors'),
+  create: (payload) => api.post('/competitors', payload),
+};
+
+export const geoApi = {
+  listQueries: () => api.get('/geo/queries'),
+  createQuery: (payload) => api.post('/geo/queries', payload),
+  listExecutions: () => api.get('/geo/executions'),
+  createExecution: (payload) => api.post('/geo/executions', payload),
+  getEchoMap: () => api.get('/geo/echo-map'),
+};
+
+export const agentsApi = {
+  list: () => api.get('/agents'),
+  listExecutions: () => api.get('/agents/executions'),
+  runAgent: (slug, payload) => api.post(`/agents/${slug}`, payload),
+};
+
+export const conversationsApi = {
+  list: () => api.get('/conversations'),
+  create: (payload) => api.post('/conversations', payload),
+  listMessages: (id) => api.get(`/conversations/${id}/messages`),
+  sendMessage: (id, payload) => api.post(`/conversations/${id}/messages`, payload),
+};
+
+export const reportsApi = {
+  list: () => api.get('/reports'),
+  create: (payload) => api.post('/reports', payload),
+};
+
+export const governanceApi = {
+  getLegal: () => api.getLegal(),
+  requestDeletion: (payload) => api.requestDeletion(payload),
+  getAuditLogs: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return api.get(`/governance/audit-logs${query ? `?${query}` : ''}`);
+  },
+};
+
 export { TOKEN_KEY, USER_KEY };

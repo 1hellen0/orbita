@@ -1,4 +1,4 @@
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import ContactPage from './pages/ContactPage';
 import LoginPage from './pages/LoginPage';
@@ -6,36 +6,21 @@ import RegisterPage from './pages/RegisterPage';
 import RecoverPasswordPage from './pages/RecoverPasswordPage';
 import LegalPage from './pages/LegalPage';
 import ProfilePrivacyPage from './pages/ProfilePrivacyPage';
+import DashboardPage from './pages/DashboardPage';
 import ProtectedRoute from './routes/ProtectedRoute';
-import BrandLogo from './components/BrandLogo';
+import AppLayout from './components/AppLayout';
 
-function BasePlaceholderPage({ title, description }) {
+function ModulePlaceholderPage({ title, description }) {
   return (
-    <div className="base-page">
-      <header className="site-header">
-        <div className="container header-inner">
-          <Link to="/">
-            <BrandLogo />
-          </Link>
-          <div className="header-actions" style={{ display: 'flex' }}>
-            <Link to="/perfil" className="btn btn-secondary">
-              Perfil y privacidad
-            </Link>
-            <Link to="/" className="btn btn-secondary">
-              Volver a inicio
-            </Link>
-          </div>
+    <AppLayout>
+      <div className="container" style={{ padding: '40px 24px' }}>
+        <div className="card" style={{ background: '#EFE9DC' }}>
+          <div className="eyebrow">MÓDULO EN CONSTRUCCIÓN</div>
+          <h1 className="section-heading">{title}</h1>
+          <p className="card-text">{description}</p>
         </div>
-      </header>
-      <main className="base-main">
-        <div className="container">
-          <div className="card">
-            <h1 className="section-heading">{title}</h1>
-            <p className="card-text">{description}</p>
-          </div>
-        </div>
-      </main>
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 
@@ -48,22 +33,64 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/recuperar-contrasena" element={<RecoverPasswordPage />} />
       <Route path="/legal" element={<LegalPage />} />
+
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/campanas"
+        element={
+          <ProtectedRoute>
+            <ModulePlaceholderPage
+              title="Campañas"
+              description="Gestión de campañas, metas KPI, métricas, alertas y tareas (siguiente fase)."
+            />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/geo"
+        element={
+          <ProtectedRoute>
+            <ModulePlaceholderPage
+              title="GEO y Competencia"
+              description="Observatorio GEO, Mapa de Ecos y seguimiento de competidores (siguiente fase)."
+            />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/chat"
+        element={
+          <ProtectedRoute>
+            <ModulePlaceholderPage
+              title="Chat y Agentes"
+              description="Chat conversacional con contexto declarado y ejecución de los 8 agentes de IA (siguiente fase)."
+            />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/auditoria"
+        element={
+          <ProtectedRoute allowedRoles={['administrador', 'auditor']}>
+            <ModulePlaceholderPage
+              title="Auditoría y Gobernanza"
+              description="Bitácora de eventos de auditoría saneados por organización (siguiente fase)."
+            />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/perfil"
         element={
           <ProtectedRoute>
             <ProfilePrivacyPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <BasePlaceholderPage
-              title="Panel privado de Órbita"
-              description="Tablero por rol, campañas, Observatorio GEO y Mapa de Ecos en construcción (siguiente fase)."
-            />
           </ProtectedRoute>
         }
       />
