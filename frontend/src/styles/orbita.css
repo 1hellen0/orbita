@@ -2339,6 +2339,154 @@ img {
   white-space: nowrap;
 }
 
+/* Stitch Campaigns Card Layout */
+.camp-create-drawer {
+  background: var(--surface-low);
+  margin-bottom: 22px;
+}
+
+.camp-create-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.camp-create-row .form-input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.camp-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.camp-tab-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--outline-variant);
+  background: var(--papel-calido);
+  color: var(--on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.camp-tab-pill.active {
+  background: var(--verde-esmeralda);
+  border-color: var(--verde-esmeralda);
+  color: var(--papel-calido);
+}
+
+.camp-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+  margin-bottom: 28px;
+}
+
+.stitch-camp-card {
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stitch-camp-paper {
+  background: var(--surface-low);
+  border: 1px solid var(--outline-variant);
+  color: var(--tinta-oscura);
+}
+
+.stitch-camp-ink-border {
+  border: 2px solid var(--tinta-oscura);
+}
+
+.stitch-camp-emerald {
+  background: var(--verde-esmeralda);
+  border: 2px solid var(--tinta-oscura);
+  color: var(--papel-calido);
+}
+
+.stitch-camp-title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--tinta-oscura);
+}
+
+.stitch-camp-title.text-light {
+  color: var(--papel-calido);
+}
+
+.stitch-meta-light {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: rgba(245, 240, 230, 0.75);
+}
+
+.stitch-text-light {
+  color: rgba(245, 240, 230, 0.9);
+  font-size: 0.88rem;
+}
+
+.stitch-tasks-panel {
+  flex: 1;
+  background: var(--papel-calido);
+  border: 1px solid var(--outline-variant);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.stitch-tasks-dark {
+  background: rgba(245, 240, 230, 0.08);
+  border-color: rgba(245, 240, 230, 0.22);
+}
+
+.stitch-camp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(120, 118, 123, 0.28);
+}
+
+.stitch-quick-links {
+  display: inline-flex;
+  gap: 14px;
+  font-size: 0.84rem;
+}
+
+.stitch-link-light {
+  color: var(--amarillo-voltio);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.status-pill-neutral {
+  background: var(--surface-high);
+  color: var(--tinta-oscura);
+  border: 1px solid var(--outline);
+}
+
+.camp-detail-panel {
+  border: 2px solid var(--verde-esmeralda);
+}
+
+@media (max-width: 900px) {
+  .camp-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .grid-3,
