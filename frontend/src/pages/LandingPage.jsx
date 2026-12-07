@@ -387,7 +387,7 @@ export default function LandingPage() {
               Crea tu espacio privado en Órbita o revisa nuestra política de privacidad y términos antes de empezar.
             </p>
             <div className="hero-cta" style={{ justifyContent: 'center' }}>
-              <Link to={user ? '/dashboard' : '/register'} className="btn btn-primary">
+              <Link to={user ? '/dashboard' : '/contacto'} className="btn btn-primary">
                 {user ? 'Ir a mi panel' : 'Hablemos de Órbita'} <ArrowRight size={16} />
               </Link>
               <Link to="/legal" className="btn btn-secondary">

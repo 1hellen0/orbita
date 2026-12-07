@@ -17,7 +17,10 @@ export function clearSessionStorage() {
   localStorage.removeItem(USER_KEY);
 }
 
-export async function apiRequest(path, { method = 'GET', body, token, headers = {} } = {}) {
+export async function apiRequest(
+  path,
+  { method = 'GET', body, token, headers = {}, skipUnauthorizedHandler = false } = {}
+) {
   const authToken = token !== undefined ? token : getStoredToken();
   const reqHeaders = {
     'Content-Type': 'application/json',
@@ -28,11 +31,21 @@ export async function apiRequest(path, { method = 'GET', body, token, headers = 
     reqHeaders.Authorization = `Bearer ${authToken}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: reqHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: reqHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (_networkErr) {
+    const err = new Error(
+      'No se pudo conectar con el servidor de Órbita. Verifica que el backend esté activo.'
+    );
+    err.status = 0;
+    err.isNetworkError = true;
+    throw err;
+  }
 
   let data = null;
   try {
@@ -41,7 +54,7 @@ export async function apiRequest(path, { method = 'GET', body, token, headers = 
     data = null;
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 && authToken && !skipUnauthorizedHandler) {
     clearSessionStorage();
     if (typeof onUnauthorizedCallback === 'function') {
       onUnauthorizedCallback();
@@ -63,6 +76,13 @@ export const api = {
   post: (path, body, opts) => apiRequest(path, { ...opts, method: 'POST', body }),
   patch: (path, body, opts) => apiRequest(path, { ...opts, method: 'PATCH', body }),
   delete: (path, opts) => apiRequest(path, { ...opts, method: 'DELETE' }),
+  getLegal: () => apiRequest('/governance/legal', { method: 'GET', token: null }),
+  requestDeletion: ({ password, motivo }) =>
+    apiRequest('/governance/deletion-requests', {
+      method: 'POST',
+      body: { password, motivo },
+      skipUnauthorizedHandler: true,
+    }),
 };
 
 export { TOKEN_KEY, USER_KEY };

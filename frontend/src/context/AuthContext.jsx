@@ -43,6 +43,7 @@ export function AuthProvider({ children }) {
             ...data.usuario,
             rol: primary?.rol || user?.rol || null,
             organizacion_id: primary?.organizacion_id || user?.organizacion_id || null,
+            organizacion_nombre: primary?.organizacion_nombre || user?.organizacion_nombre || null,
             membresias: data.membresias || [],
           };
           setUser(hydrated);
@@ -81,6 +82,7 @@ export function AuthProvider({ children }) {
       ...data.usuario,
       rol: data.rol,
       organizacion_id: data.organizacion?.id || null,
+      organizacion_nombre: data.organizacion?.nombre || null,
     };
     localStorage.setItem(TOKEN_KEY, data.token);
     localStorage.setItem(USER_KEY, JSON.stringify(sessionUser));

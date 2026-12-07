@@ -1,5 +1,11 @@
 import { Routes, Route, Link } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
+import ContactPage from './pages/ContactPage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import LegalPage from './pages/LegalPage';
+import ProfilePrivacyPage from './pages/ProfilePrivacyPage';
+import ProtectedRoute from './routes/ProtectedRoute';
 import BrandLogo from './components/BrandLogo';
 
 function BasePlaceholderPage({ title, description }) {
@@ -10,9 +16,14 @@ function BasePlaceholderPage({ title, description }) {
           <Link to="/">
             <BrandLogo />
           </Link>
-          <Link to="/" className="btn btn-secondary">
-            Volver a inicio
-          </Link>
+          <div className="header-actions" style={{ display: 'flex' }}>
+            <Link to="/perfil" className="btn btn-secondary">
+              Perfil y privacidad
+            </Link>
+            <Link to="/" className="btn btn-secondary">
+              Volver a inicio
+            </Link>
+          </div>
         </div>
       </header>
       <main className="base-main">
@@ -31,40 +42,27 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/contacto" element={<ContactPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/legal" element={<LegalPage />} />
       <Route
-        path="/login"
+        path="/perfil"
         element={
-          <BasePlaceholderPage
-            title="Iniciar sesión"
-            description="Módulo de acceso en construcción (siguiente fase)."
-          />
-        }
-      />
-      <Route
-        path="/register"
-        element={
-          <BasePlaceholderPage
-            title="Crear cuenta"
-            description="Módulo de registro con aceptación de términos y privacidad en construcción (siguiente fase)."
-          />
-        }
-      />
-      <Route
-        path="/legal"
-        element={
-          <BasePlaceholderPage
-            title="Política de privacidad y términos"
-            description="Documentos legales alineados a la Ley N.° 8968 de Costa Rica (siguiente fase)."
-          />
+          <ProtectedRoute>
+            <ProfilePrivacyPage />
+          </ProtectedRoute>
         }
       />
       <Route
         path="/dashboard"
         element={
-          <BasePlaceholderPage
-            title="Panel privado de Órbita"
-            description="Tablero por rol, campañas, Observatorio GEO y Mapa de Ecos en construcción (siguiente fase)."
-          />
+          <ProtectedRoute>
+            <BasePlaceholderPage
+              title="Panel privado de Órbita"
+              description="Tablero por rol, campañas, Observatorio GEO y Mapa de Ecos en construcción (siguiente fase)."
+            />
+          </ProtectedRoute>
         }
       />
     </Routes>
