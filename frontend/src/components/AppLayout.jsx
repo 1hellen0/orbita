@@ -17,7 +17,7 @@ export default function AppLayout({ children }) {
     { to: '/campanas', label: 'Campañas' },
     { to: '/historial', label: 'Historial' },
     { to: '/geo', label: 'GEO y Competencia' },
-    { to: '/chat', label: 'Chat y Agentes' },
+    { to: '/chat', label: 'Chat de marketing' },
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría' }] : []),
   ];
 

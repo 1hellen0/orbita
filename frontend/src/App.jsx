@@ -8,6 +8,7 @@ import LegalPage from './pages/LegalPage';
 import ProfilePrivacyPage from './pages/ProfilePrivacyPage';
 import DashboardPage from './pages/DashboardPage';
 import HistoryPage from './pages/HistoryPage';
+import ChatPage from './pages/ChatPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 
@@ -77,10 +78,7 @@ export default function App() {
         path="/chat"
         element={
           <ProtectedRoute>
-            <ModulePlaceholderPage
-              title="Chat y Agentes"
-              description="Chat conversacional con contexto declarado y ejecución de los 8 agentes de IA (siguiente fase)."
-            />
+            <ChatPage />
           </ProtectedRoute>
         }
       />
