@@ -3,6 +3,7 @@ import LandingPage from './pages/LandingPage';
 import ContactPage from './pages/ContactPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import RecoverPasswordPage from './pages/RecoverPasswordPage';
 import LegalPage from './pages/LegalPage';
 import ProfilePrivacyPage from './pages/ProfilePrivacyPage';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -45,6 +46,7 @@ export default function App() {
       <Route path="/contacto" element={<ContactPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/recuperar-contrasena" element={<RecoverPasswordPage />} />
       <Route path="/legal" element={<LegalPage />} />
       <Route
         path="/perfil"

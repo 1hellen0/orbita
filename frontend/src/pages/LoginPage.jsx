@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Info } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
@@ -11,7 +11,6 @@ export default function LoginPage() {
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -128,13 +127,9 @@ export default function LoginPage() {
                     <label htmlFor="login-password" className="form-label">
                       Contraseña
                     </label>
-                    <button
-                      type="button"
-                      className="login-forgot-link"
-                      onClick={() => setShowForgotHelp((prev) => !prev)}
-                    >
+                    <Link to="/recuperar-contrasena" className="login-forgot-link">
                       Olvidé mi contraseña
-                    </button>
+                    </Link>
                   </div>
                   <div className="password-field">
                     <input
@@ -157,20 +152,6 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
-
-                {showForgotHelp && (
-                  <div className="form-alert form-alert-warn" role="status">
-                    <Info size={16} style={{ flexShrink: 0 }} />
-                    <span>
-                      Para restablecer tu acceso, contacta al administrador de tu organización o
-                      escríbenos en{' '}
-                      <Link to="/contacto" className="inline-link">
-                        Hablemos de Órbita
-                      </Link>
-                      .
-                    </span>
-                  </div>
-                )}
 
                 <div className="legal-notice-box">
                   Al iniciar sesión confirmas que conoces los{' '}
