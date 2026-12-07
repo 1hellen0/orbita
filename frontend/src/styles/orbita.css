@@ -2772,6 +2772,139 @@ img {
   }
 }
 
+/* Stitch Auditoría Polish */
+.audit-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.audit-control-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--amarillo-voltio);
+  border: 1.5px solid var(--tinta-oscura);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--tinta-oscura);
+}
+
+.audit-control-mobile {
+  display: none;
+}
+
+.audit-timeline-desktop {
+  background: var(--surface-low);
+  border: 2px solid var(--tinta-oscura);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.audit-timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--verde-esmeralda);
+  color: var(--papel-calido);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.audit-timeline-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.audit-timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.audit-timeline-row:first-child {
+  border-top: none;
+}
+
+.audit-row-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.audit-actor-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tinta-oscura);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.audit-actor-circle.human {
+  background: var(--amarillo-voltio);
+}
+
+.audit-actor-circle.ai {
+  background: var(--lila-suave);
+}
+
+.audit-row-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.audit-timeline-mobile {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.audit-mobile-card {
+  background: var(--surface-low);
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .audit-control-desktop {
+    display: none;
+  }
+
+  .audit-control-mobile {
+    display: inline;
+  }
+
+  .audit-timeline-desktop {
+    display: none;
+  }
+
+  .audit-timeline-mobile {
+    display: flex;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .grid-3,
