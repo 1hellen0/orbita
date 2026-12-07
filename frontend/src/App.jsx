@@ -9,6 +9,7 @@ import ProfilePrivacyPage from './pages/ProfilePrivacyPage';
 import DashboardPage from './pages/DashboardPage';
 import HistoryPage from './pages/HistoryPage';
 import ChatPage from './pages/ChatPage';
+import GeoCompetitorsPage from './pages/GeoCompetitorsPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 
@@ -67,10 +68,7 @@ export default function App() {
         path="/geo"
         element={
           <ProtectedRoute>
-            <ModulePlaceholderPage
-              title="GEO y Competencia"
-              description="Observatorio GEO, Mapa de Ecos y seguimiento de competidores (siguiente fase)."
-            />
+            <GeoCompetitorsPage />
           </ProtectedRoute>
         }
       />
