@@ -9,6 +9,8 @@ import {
   Sparkles,
   Lock,
   MessageSquare,
+  ListPlus,
+  Check,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
@@ -42,6 +44,13 @@ export default function ChatPage() {
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
   const [savingReportId, setSavingReportId] = useState(null);
+
+  // IA-to-Workflow: Convert AI response to campaign task
+  const [taskDraftMsgId, setTaskDraftMsgId] = useState(null);
+  const [taskDraftCampId, setTaskDraftCampId] = useState('');
+  const [taskDraftTitle, setTaskDraftTitle] = useState('');
+  const [savingTask, setSavingTask] = useState(false);
+  const [savedTaskMsgIds, setSavedTaskMsgIds] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -218,6 +227,35 @@ export default function ChatPage() {
       );
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleOpenTaskDraft = (msg, idx) => {
+    const msgKey = msg.id || `msg-${idx}`;
+    const firstLine = String(msg.contenido || '')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^[-*•\d.)\s]+/, '').trim())
+      .find(Boolean) || 'Acción sugerida por Órbita IA';
+    setTaskDraftMsgId(msgKey);
+    setTaskDraftCampId(selectedCampaignId || campaigns[0]?.id || '');
+    setTaskDraftTitle(firstLine.slice(0, 170));
+  };
+
+  const handleSaveTaskFromChat = async (e, msgKey) => {
+    e.preventDefault();
+    if (!canUseAgents || !taskDraftCampId || !taskDraftTitle.trim() || savingTask) return;
+    setSavingTask(true);
+    setError('');
+    try {
+      await campaignsApi.createTask(taskDraftCampId, {
+        titulo: taskDraftTitle.trim().slice(0, 180),
+      });
+      setSavedTaskMsgIds((prev) => ({ ...prev, [msgKey]: true }));
+      setTaskDraftMsgId(null);
+    } catch (err) {
+      setError(err.message || 'No se pudo guardar la tarea en la campaña.');
+    } finally {
+      setSavingTask(false);
     }
   };
 
@@ -426,16 +464,101 @@ export default function ChatPage() {
                           {msg.contenido}
                         </p>
                         {canUseAgents && (
-                          <button
-                            type="button"
-                            className="btn btn-volt btn-pill"
-                            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-                            disabled={savingReportId === msg.id}
-                            onClick={() => handleSaveReport(msg)}
+                          <div className="ia-workflow-actions">
+                            <button
+                              type="button"
+                              className="btn btn-volt btn-pill"
+                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                              disabled={savingReportId === msg.id}
+                              onClick={() => handleSaveReport(msg)}
+                            >
+                              <BookmarkPlus size={14} />
+                              {savingReportId === msg.id ? 'Guardando...' : 'Guardar en informes'}
+                            </button>
+
+                            <button
+                              type="button"
+                              className="btn btn-lilac btn-pill"
+                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                              onClick={() => handleOpenTaskDraft(msg, idx)}
+                            >
+                              <ListPlus size={14} />
+                              Convertir en tarea
+                            </button>
+                          </div>
+                        )}
+
+                        {savedTaskMsgIds[msg.id || `msg-${idx}`] && (
+                          <div className="ia-task-saved-banner" role="status">
+                            <span>
+                              <Check size={14} style={{ display: 'inline', marginRight: 4 }} />
+                              Tarea guardada en la campaña.
+                            </span>
+                            <Link to="/campanas" className="stitch-link-light">
+                              Ver en Campañas →
+                            </Link>
+                          </div>
+                        )}
+
+                        {canUseAgents && taskDraftMsgId === (msg.id || `msg-${idx}`) && (
+                          <form
+                            className="ia-task-inline-form"
+                            onSubmit={(e) => handleSaveTaskFromChat(e, msg.id || `msg-${idx}`)}
                           >
-                            <BookmarkPlus size={14} />
-                            {savingReportId === msg.id ? 'Guardando...' : 'Guardar en informes'}
-                          </button>
+                            <div className="login-roles-label">CONVERTIR EN TAREA DE CAMPAÑA</div>
+                            {campaigns.length === 0 ? (
+                              <p className="stitch-text-light">
+                                Crea primero una campaña en{' '}
+                                <Link to="/campanas" className="stitch-link-light">
+                                  Campañas
+                                </Link>{' '}
+                                para asignar tareas.
+                              </p>
+                            ) : (
+                              <>
+                                <select
+                                  aria-label="Campaña destino"
+                                  className="form-input"
+                                  required
+                                  value={taskDraftCampId}
+                                  onChange={(e) => setTaskDraftCampId(e.target.value)}
+                                >
+                                  {campaigns.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                      {c.nombre}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="text"
+                                  required
+                                  minLength={2}
+                                  maxLength={180}
+                                  className="form-input"
+                                  placeholder="Título de la tarea..."
+                                  value={taskDraftTitle}
+                                  onChange={(e) => setTaskDraftTitle(e.target.value)}
+                                />
+                                <div className="ia-workflow-actions">
+                                  <button
+                                    type="submit"
+                                    className="btn btn-volt btn-pill"
+                                    style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+                                    disabled={savingTask}
+                                  >
+                                    {savingTask ? 'Guardando...' : 'Guardar tarea en campaña'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="login-demo-btn"
+                                    onClick={() => setTaskDraftMsgId(null)}
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </form>
                         )}
                       </div>
                     </div>
