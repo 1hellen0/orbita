@@ -29,6 +29,37 @@ function isFinished(estado) {
   return estado === 'completada' || estado === 'cancelada';
 }
 
+function extractAiRecommendations(out) {
+  if (!out) return [];
+  const rawList =
+    out.acciones ||
+    out.recomendaciones ||
+    out.proximos_pasos ||
+    out.sugerencias ||
+    out.plan_contingencia ||
+    null;
+
+  if (Array.isArray(rawList) && rawList.length > 0) {
+    return rawList
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object') {
+          return (item.titulo || item.accion || item.descripcion || item.paso || '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean);
+  }
+
+  const text = out.resumen || (typeof out === 'string' ? out : '');
+  if (!text) return [];
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[-*•\d.)\s]+/, '').trim())
+    .filter((l) => l.length >= 6)
+    .slice(0, 5);
+}
+
 export default function CampaignsPage() {
   const { user } = useAuth();
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
@@ -63,6 +94,7 @@ export default function CampaignsPage() {
 
   const [busy, setBusy] = useState('');
   const [aiResult, setAiResult] = useState(null);
+  const [addedRecs, setAddedRecs] = useState({});
 
   const loadCampaigns = async () => {
     setLoading(true);
@@ -302,15 +334,18 @@ export default function CampaignsPage() {
     setBusy(`agent-${slug}`);
     setError('');
     setAiResult(null);
+    setAddedRecs({});
     try {
       const res = await agentsApi.runAgent(slug, {
         campana_id: selectedCampaign.id,
         ...extra,
       });
       const out = res?.resultado || res;
+      const isActionableAgent = slug === 'campaign-monitor' || slug === 'strategy-advisor';
       setAiResult({
         slug,
         text: out?.resumen || (typeof out === 'string' ? out : JSON.stringify(out, null, 2)),
+        recommendations: isActionableAgent ? extractAiRecommendations(out) : [],
       });
       if (slug === 'campaign-monitor') {
         await loadDetail(selectedCampaign.id);
@@ -319,6 +354,23 @@ export default function CampaignsPage() {
       setError(
         err.message || `No se pudo ejecutar el agente ${slug} (verifica la clave de IA en backend).`
       );
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleAddRecommendationAsTask = async (recText, idx) => {
+    if (!canWrite || !selectedCampaign || addedRecs[idx]) return;
+    setBusy(`rec-${idx}`);
+    setError('');
+    try {
+      await campaignsApi.createTask(selectedCampaign.id, {
+        titulo: recText.slice(0, 180),
+      });
+      setAddedRecs((prev) => ({ ...prev, [idx]: true }));
+      await loadDetail(selectedCampaign.id);
+    } catch (err) {
+      setError(err.message || 'No se pudo añadir la recomendación como tarea.');
     } finally {
       setBusy('');
     }
@@ -851,10 +903,43 @@ export default function CampaignsPage() {
                         </div>
                         <p
                           className="login-roles-text"
-                          style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
+                          style={{ whiteSpace: 'pre-line', marginBottom: 12 }}
                         >
                           {aiResult.text}
                         </p>
+
+                        {aiResult.recommendations && aiResult.recommendations.length > 0 && (
+                          <div className="ia-rec-list">
+                            <div className="login-roles-label">
+                              ACCIONES SUGERIDAS · CONVERTIR EN TAREAS
+                            </div>
+                            {aiResult.recommendations.map((rec, idx) => {
+                              const isAdded = Boolean(addedRecs[idx]);
+                              return (
+                                <div key={idx} className="ia-rec-item">
+                                  <span className="stitch-text-light">{rec}</span>
+                                  <button
+                                    type="button"
+                                    className={
+                                      isAdded
+                                        ? 'btn btn-lilac btn-pill'
+                                        : 'btn btn-volt btn-pill'
+                                    }
+                                    style={{ padding: '5px 12px', fontSize: '0.76rem', flexShrink: 0 }}
+                                    disabled={isAdded || busy === `rec-${idx}`}
+                                    onClick={() => handleAddRecommendationAsTask(rec, idx)}
+                                  >
+                                    {isAdded
+                                      ? '✓ Añadida'
+                                      : busy === `rec-${idx}`
+                                        ? 'Añadiendo...'
+                                        : 'Añadir a tareas'}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

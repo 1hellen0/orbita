@@ -2905,6 +2905,59 @@ img {
   }
 }
 
+/* IA-to-Workflow Actions (Chat & Campaigns) */
+.ia-workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ia-task-inline-form {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: rgba(21, 21, 25, 0.4);
+  border: 1px solid rgba(245, 240, 230, 0.25);
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.ia-task-saved-banner {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: rgba(230, 255, 58, 0.14);
+  border: 1px solid var(--amarillo-voltio);
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--papel-calido);
+}
+
+.ia-rec-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(245, 240, 230, 0.2);
+}
+
+.ia-rec-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(21, 21, 25, 0.35);
+  border: 1px solid rgba(245, 240, 230, 0.2);
+  border-radius: 10px;
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .grid-3,
