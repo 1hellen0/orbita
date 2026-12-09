@@ -2,16 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
-  BarChart3,
-  MessageSquare,
-  FileText,
-  Sparkles,
-  ArrowRight,
   Calendar,
+  ArrowRight,
+  ListTodo,
+  Target,
+  AlertTriangle,
+  FileText,
+  CheckCircle2,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
-import { campaignsApi, conversationsApi, reportsApi, agentsApi } from '../services/api';
+import { campaignsApi, reportsApi } from '../services/api';
 
 function formatDate(dateStr) {
   if (!dateStr) return 'Sin fecha';
@@ -26,116 +27,43 @@ function formatDate(dateStr) {
   }
 }
 
-function MetricsBarChart({ metrics }) {
-  if (!metrics || metrics.length === 0) {
-    return (
-      <div className="history-empty-box">
-        <p className="card-text" style={{ marginBottom: 12 }}>
-          Esta campaña aún no tiene métricas registradas para graficar.
-        </p>
-        <Link to="/campanas" className="btn btn-secondary">
-          Registrar métricas en Campañas
-        </Link>
-      </div>
-    );
-  }
+function isInWork(estado) {
+  return ['activa', 'en_progreso', 'planificacion', 'pausada', 'borrador'].includes(estado);
+}
 
-  const slice = metrics.slice(-8);
-  const numericValues = slice.map((m) => Math.max(0, Number(m.valor) || 0));
-  const maxVal = Math.max(...numericValues, 1);
+function isCompleted(estado) {
+  return estado === 'completada';
+}
 
-  return (
-    <div className="history-chart-wrap">
-      <svg
-        viewBox={`0 0 ${Math.max(slice.length * 76, 300)} 180`}
-        className="history-svg-chart"
-        role="img"
-        aria-label="Gráfica de métricas registradas de la campaña"
-      >
-        {slice.map((metric, idx) => {
-          const val = numericValues[idx];
-          const barHeight = Math.max(10, Math.round((val / maxVal) * 115));
-          const x = idx * 76 + 18;
-          const y = 135 - barHeight;
-          const isLast = idx === slice.length - 1;
-          const fill = isLast ? '#E6FF3A' : idx % 2 === 0 ? '#06392C' : '#CD9BFF';
-          const label = (metric.nombre_metrica || `M${idx + 1}`).slice(0, 10);
-
-          return (
-            <g key={metric.id || idx}>
-              <rect
-                x={x}
-                y={y}
-                width={42}
-                height={barHeight}
-                rx={6}
-                fill={fill}
-                stroke="#151519"
-                strokeWidth="1.5"
-              />
-              <text
-                x={x + 21}
-                y={y - 6}
-                textAnchor="middle"
-                fontSize="11"
-                fontFamily="Red Hat Mono, monospace"
-                fill="#151519"
-                fontWeight="600"
-              >
-                {val}
-              </text>
-              <text
-                x={x + 21}
-                y={156}
-                textAnchor="middle"
-                fontSize="10"
-                fontFamily="Red Hat Mono, monospace"
-                fill="#47464B"
-              >
-                {label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
+function getStatusPillClass(estado) {
+  if (estado === 'activa' || estado === 'en_progreso') return 'status-pill status-pill-volt';
+  if (estado === 'completada') return 'status-pill status-pill-emerald';
+  return 'status-pill status-pill-lilac';
 }
 
 export default function HistoryPage() {
   const { user } = useAuth();
-  const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const orgName = user?.organizacion_nombre || 'Mi organización';
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [campaigns, setCampaigns] = useState([]);
-  const [conversations, setConversations] = useState([]);
+  const [detailsByCamp, setDetailsByCamp] = useState({});
   const [reports, setReports] = useState([]);
 
+  const [tab, setTab] = useState('todas'); // 'todas' | 'en_trabajo' | 'completadas'
   const [search, setSearch] = useState('');
-  const [campaignFilter, setCampaignFilter] = useState('todas');
-  const [statusFilter, setStatusFilter] = useState('todos');
-  const [typeFilter, setTypeFilter] = useState('todos');
-
-  const [selectedKey, setSelectedKey] = useState(null);
-  const [selectedMetrics, setSelectedMetrics] = useState([]);
-  const [loadingMetrics, setLoadingMetrics] = useState(false);
-
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiResult, setAiResult] = useState(null);
-  const [aiError, setAiError] = useState('');
 
   useEffect(() => {
     let active = true;
-    async function loadAll() {
+
+    async function loadOperationalHistory() {
       setLoading(true);
       setError('');
       try {
-        const [campRes, convRes, repRes] = await Promise.allSettled([
+        const [campRes, repRes] = await Promise.allSettled([
           campaignsApi.list(),
-          conversationsApi.list(),
           reportsApi.list(),
         ]);
 
@@ -147,12 +75,6 @@ export default function HistoryPage() {
               ? campRes.value
               : campRes.value?.campanas || campRes.value?.items || []
             : [];
-        const convList =
-          convRes.status === 'fulfilled'
-            ? Array.isArray(convRes.value)
-              ? convRes.value
-              : convRes.value?.conversaciones || convRes.value?.items || []
-            : [];
         const repList =
           repRes.status === 'fulfilled'
             ? Array.isArray(repRes.value)
@@ -161,173 +83,100 @@ export default function HistoryPage() {
             : [];
 
         setCampaigns(campList);
-        setConversations(convList);
         setReports(repList);
+
+        // Fetch real tasks, goals and alerts for each campaign
+        const detailsMap = {};
+        await Promise.all(
+          campList.map(async (camp) => {
+            const [tRes, gRes, aRes] = await Promise.allSettled([
+              campaignsApi.listTasks(camp.id),
+              campaignsApi.listGoals(camp.id),
+              campaignsApi.listAlerts(camp.id),
+            ]);
+
+            const tasks =
+              tRes.status === 'fulfilled'
+                ? Array.isArray(tRes.value)
+                  ? tRes.value
+                  : tRes.value?.tareas || tRes.value?.items || []
+                : [];
+            const goals =
+              gRes.status === 'fulfilled'
+                ? Array.isArray(gRes.value)
+                  ? gRes.value
+                  : gRes.value?.metas || gRes.value?.items || []
+                : [];
+            const alerts =
+              aRes.status === 'fulfilled'
+                ? Array.isArray(aRes.value)
+                  ? aRes.value
+                  : aRes.value?.alertas || aRes.value?.items || []
+                : [];
+
+            detailsMap[camp.id] = { tasks, goals, alerts };
+          })
+        );
+
+        if (!active) return;
+        setDetailsByCamp(detailsMap);
       } catch (err) {
-        if (active) setError(err.message || 'No se pudo cargar el historial.');
+        if (active) setError(err.message || 'No se pudo cargar el historial operativo.');
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    loadAll();
+    loadOperationalHistory();
     return () => {
       active = false;
     };
   }, []);
 
-  const unifiedItems = useMemo(() => {
-    const campItems = campaigns.map((c) => ({
-      key: `campana-${c.id}`,
-      id: c.id,
-      tipo: 'campana',
-      campana_id: c.id,
-      titulo: c.nombre,
-      estado: c.estado || 'borrador',
-      fecha: c.fecha_inicio || c.creado_en,
-      periodo: c.fecha_fin
-        ? `${formatDate(c.fecha_inicio)} — ${formatDate(c.fecha_fin)}`
-        : formatDate(c.fecha_inicio || c.creado_en),
-      resumen: c.objetivo || c.descripcion || '',
-      fuentes: [],
-      raw: c,
-    }));
-
-    const convItems = conversations.map((cv) => ({
-      key: `conversacion-${cv.id}`,
-      id: cv.id,
-      tipo: 'conversacion',
-      campana_id: cv.campana_id || null,
-      titulo: cv.titulo || 'Conversación de marketing',
-      estado: 'activa',
-      fecha: cv.actualizado_en || cv.creado_en,
-      periodo: formatDate(cv.actualizado_en || cv.creado_en),
-      resumen: cv.resumen || '',
-      fuentes: Array.isArray(cv.contexto_utilizado)
-        ? cv.contexto_utilizado
-        : cv.contexto_utilizado
-          ? [String(cv.contexto_utilizado)]
-          : [],
-      raw: cv,
-    }));
-
-    const repItems = reports.map((r) => ({
-      key: `informe-${r.id}`,
-      id: r.id,
-      tipo: 'informe',
-      campana_id: r.campana_id || null,
-      titulo: r.titulo || 'Informe generado',
-      estado: 'completada',
-      fecha: r.creado_en,
-      periodo: formatDate(r.creado_en),
-      resumen: r.resumen || r.contenido || '',
-      fuentes: [],
-      raw: r,
-    }));
-
-    return [...campItems, ...convItems, ...repItems].sort(
-      (a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0)
-    );
-  }, [campaigns, conversations, reports]);
-
-  const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return unifiedItems.filter((item) => {
-      if (typeFilter !== 'todos' && item.tipo !== typeFilter) return false;
-      if (statusFilter !== 'todos' && item.estado !== statusFilter) return false;
-      if (campaignFilter !== 'todas' && item.campana_id !== campaignFilter) return false;
-      if (q && !`${item.titulo} ${item.resumen}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [unifiedItems, search, typeFilter, statusFilter, campaignFilter]);
-
-  const selectedItem = useMemo(() => {
-    if (!filteredItems.length) return null;
-    return filteredItems.find((i) => i.key === selectedKey) || filteredItems[0];
-  }, [filteredItems, selectedKey]);
-
-  useEffect(() => {
-    let active = true;
-    setAiResult(null);
-    setAiError('');
-
-    async function loadMetricsForSelected() {
-      if (!selectedItem?.campana_id) {
-        setSelectedMetrics([]);
-        return;
-      }
-      setLoadingMetrics(true);
-      try {
-        const res = await campaignsApi.listMetrics(selectedItem.campana_id);
-        if (!active) return;
-        const list = Array.isArray(res) ? res : res?.metricas || res?.items || [];
-        setSelectedMetrics(list);
-      } catch (_err) {
-        if (active) setSelectedMetrics([]);
-      } finally {
-        if (active) setLoadingMetrics(false);
-      }
-    }
-
-    loadMetricsForSelected();
-    return () => {
-      active = false;
+  const counts = useMemo(() => {
+    const inWork = campaigns.filter((c) => isInWork(c.estado)).length;
+    const done = campaigns.filter((c) => isCompleted(c.estado)).length;
+    const linkedReports = reports.filter((r) => Boolean(r.campana_id)).length;
+    return {
+      total: campaigns.length,
+      inWork,
+      done,
+      linkedReports,
     };
-  }, [selectedItem?.key, selectedItem?.campana_id]);
+  }, [campaigns, reports]);
 
-  const handleGenerateAiAnalysis = async () => {
-    if (!canWrite || !selectedItem) return;
-    setAiLoading(true);
-    setAiError('');
-    setAiResult(null);
-
-    try {
-      const payload = {
-        campana_id: selectedItem.campana_id || undefined,
-        objetivo: selectedItem.resumen || selectedItem.titulo,
-        contexto: `Análisis desde historial para ${selectedItem.titulo} (${selectedItem.estado}).`,
-      };
-      const res = await agentsApi.runAgent('strategy-advisor', payload);
-      const text =
-        res?.resultado?.resumen ||
-        res?.resultado?.recomendacion ||
-        res?.respuesta ||
-        (typeof res?.resultado === 'string' ? res.resultado : JSON.stringify(res?.resultado || res));
-      setAiResult(text);
-    } catch (err) {
-      setAiError(
-        err.message ||
-          'No se pudo generar el análisis con IA (verifica si GEMINI_API_KEY está configurada en el backend).'
-      );
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const derivedSources = useMemo(() => {
-    const metricSources = selectedMetrics
-      .map((m) => m.fuente)
-      .filter(Boolean);
-    const itemSources = selectedItem?.fuentes || [];
-    return Array.from(new Set([...metricSources, ...itemSources]));
-  }, [selectedMetrics, selectedItem]);
+  const filteredCampaigns = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return campaigns
+      .filter((c) => {
+        if (tab === 'en_trabajo' && !isInWork(c.estado)) return false;
+        if (tab === 'completadas' && !isCompleted(c.estado)) return false;
+        if (q) {
+          const haystack = `${c.nombre || ''} ${c.objetivo || ''} ${c.descripcion || ''} ${c.estado || ''}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => new Date(b.creado_en || 0) - new Date(a.creado_en || 0));
+  }, [campaigns, tab, search]);
 
   return (
     <AppLayout>
       <div className="container dash-container">
+        {/* Cabecera editorial */}
         <section className="dash-header">
           <div>
             <div className="eyebrow">
-              {orgName} · {user?.nombre}
+              {orgName} · TRAZABILIDAD OPERATIVA
             </div>
-            <h1 className="dash-title">Historial de análisis y conversaciones</h1>
+            <h1 className="dash-title">Historial Operativo de Campañas</h1>
             <p className="dash-subtitle">
-              Consulta campañas pasadas, métricas registradas, informes y conversaciones con su
-              evidencia y fuentes.
+              Consulta todas las campañas en trabajo y completadas con su avance real de tareas,
+              metas KPI, alertas e informes entregables.
             </p>
           </div>
-          <Link to="/chat" className="btn btn-primary btn-pill">
-            Ir al chat <ArrowRight size={16} />
+          <Link to="/campanas" className="btn btn-primary btn-pill">
+            Gestionar en Campañas <ArrowRight size={16} />
           </Link>
         </section>
 
@@ -337,196 +186,186 @@ export default function HistoryPage() {
           </div>
         )}
 
-        {/* Barra de filtros reales */}
-        <section className="history-filters card" aria-label="Filtros de historial">
-          <div className="history-search-box">
+        {/* Tarjetas resumen con conteos reales */}
+        <section className="grid-4" style={{ marginBottom: 28 }} aria-label="Resumen del historial operativo">
+          <article className="geo-kpi-card geo-kpi-emerald">
+            <div className="card-step" style={{ color: '#E6FF3A' }}>
+              TOTAL CAMPAÑAS
+            </div>
+            <div className="dash-kpi-number">{loading ? '—' : counts.total}</div>
+            <p className="geo-kpi-caption">Registradas en {orgName}</p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-lilac">
+            <div className="card-step" style={{ color: '#151519' }}>
+              EN TRABAJO
+            </div>
+            <div className="dash-kpi-number">{loading ? '—' : counts.inWork}</div>
+            <p className="geo-kpi-caption">Activas, en planificación, pausadas o borrador</p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-paper stitch-camp-ink-border">
+            <div className="card-step">LISTAS / COMPLETADAS</div>
+            <div className="dash-kpi-number">{loading ? '—' : counts.done}</div>
+            <p className="geo-kpi-caption">Campañas cerradas con trazabilidad</p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-paper">
+            <div className="card-step">INFORMES VINCULADOS</div>
+            <div className="dash-kpi-number">{loading ? '—' : counts.linkedReports}</div>
+            <p className="geo-kpi-caption">Entregables asociados a campañas</p>
+          </article>
+        </section>
+
+        {/* Barra de pestañas y búsqueda */}
+        <div className="audit-toolbar">
+          <div className="camp-filter-tabs" style={{ marginBottom: 0 }} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'todas'}
+              className={`camp-tab-pill ${tab === 'todas' ? 'active' : ''}`}
+              onClick={() => setTab('todas')}
+            >
+              Todas ({counts.total})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'en_trabajo'}
+              className={`camp-tab-pill ${tab === 'en_trabajo' ? 'active' : ''}`}
+              onClick={() => setTab('en_trabajo')}
+            >
+              En trabajo ({counts.inWork})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'completadas'}
+              className={`camp-tab-pill ${tab === 'completadas' ? 'active' : ''}`}
+              onClick={() => setTab('completadas')}
+            >
+              Listas / Completadas ({counts.done})
+            </button>
+          </div>
+
+          <div className="history-search-box" style={{ minWidth: 240 }}>
             <Search size={16} color="#47464B" />
             <input
               type="search"
               className="history-search-input"
-              placeholder="Buscar por nombre o resumen..."
+              placeholder="Buscar campaña u objetivo..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+        </div>
 
-          <select
-            aria-label="Filtrar por campaña"
-            className="form-input"
-            value={campaignFilter}
-            onChange={(e) => setCampaignFilter(e.target.value)}
-          >
-            <option value="todas">Todas las campañas</option>
-            {campaigns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filtrar por estado"
-            className="form-input"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="todos">Todos los estados</option>
-            <option value="borrador">Borrador</option>
-            <option value="planificacion">Planificación</option>
-            <option value="activa">Activa</option>
-            <option value="pausada">Pausada</option>
-            <option value="completada">Completada</option>
-          </select>
-
-          <select
-            aria-label="Filtrar por tipo"
-            className="form-input"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option value="todos">Todos los tipos</option>
-            <option value="campana">Campaña</option>
-            <option value="conversacion">Conversación</option>
-            <option value="informe">Informe</option>
-          </select>
-        </section>
-
+        {/* Listado operativo de campañas */}
         {loading ? (
-          <p className="hero-note">Cargando historial de {orgName}...</p>
-        ) : filteredItems.length === 0 ? (
+          <p className="hero-note">Cargando historial operativo de {orgName}...</p>
+        ) : filteredCampaigns.length === 0 ? (
           <div className="card dash-empty">
-            <h2 className="card-title">No hay registros que coincidan con los filtros</h2>
+            <h2 className="card-title">No hay campañas en esta vista</h2>
             <p className="card-text" style={{ marginBottom: 16 }}>
-              Ajusta los filtros o crea una nueva campaña o conversación para comenzar a construir
-              tu historial trazable.
+              Cambia el filtro de estado o crea una nueva campaña para registrar tareas, metas e
+              informes entregables.
             </p>
             <Link to="/campanas" className="btn btn-primary btn-pill">
-              Ir a Campañas
+              Ir a Campañas <ArrowRight size={15} />
             </Link>
           </div>
         ) : (
-          <div className="history-grid">
-            {/* Lista izquierda (5 cols) */}
-            <aside className="history-list" aria-label="Listado de registros">
-              {filteredItems.map((item) => {
-                const isSelected = selectedItem?.key === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`history-list-item ${isSelected ? 'active' : ''}`}
-                    onClick={() => setSelectedKey(item.key)}
-                  >
-                    <div className="history-item-top">
-                      <span className="history-type-tag">
-                        {item.tipo === 'campana' && <BarChart3 size={13} />}
-                        {item.tipo === 'conversacion' && <MessageSquare size={13} />}
-                        {item.tipo === 'informe' && <FileText size={13} />}
-                        {item.tipo}
-                      </span>
-                      <span className="history-item-date">{formatDate(item.fecha)}</span>
-                    </div>
-                    <strong className="history-item-title">{item.titulo}</strong>
-                    <span className="history-item-status">Estado: {item.estado}</span>
-                  </button>
-                );
-              })}
-            </aside>
+          <div className="camp-cards-grid">
+            {filteredCampaigns.map((camp) => {
+              const detail = detailsByCamp[camp.id] || { tasks: [], goals: [], alerts: [] };
+              const completedTasks = detail.tasks.filter((t) => t.completada).length;
+              const pendingAlerts = detail.alerts.filter((a) => a.estado === 'pendiente').length;
+              const campReports = reports.filter((r) => r.campana_id === camp.id);
 
-            {/* Detalle derecho (7 cols) */}
-            {selectedItem && (
-              <section className="card history-detail">
-                <div className="history-detail-head">
-                  <div>
-                    <div className="eyebrow">{selectedItem.tipo.toUpperCase()}</div>
-                    <h2 className="section-heading" style={{ fontSize: '1.7rem', marginBottom: 4 }}>
-                      {selectedItem.titulo}
-                    </h2>
+              return (
+                <article
+                  key={camp.id}
+                  className={
+                    isCompleted(camp.estado)
+                      ? 'geo-editorial-card'
+                      : 'geo-editorial-card stitch-camp-ink-border'
+                  }
+                >
+                  <div className="dash-camp-top">
+                    <span className={getStatusPillClass(camp.estado)}>{camp.estado}</span>
                     <span className="dash-camp-date">
                       <Calendar size={13} />
-                      Período: {selectedItem.periodo}
-                    </span>
-                  </div>
-                  <span className="status-pill status-pill-volt">{selectedItem.estado}</span>
-                </div>
-
-                {/* Gráfica SVG de métricas reales */}
-                <div className="history-block">
-                  <div className="card-step">Métricas registradas (datos reales)</div>
-                  {loadingMetrics ? (
-                    <p className="hero-note">Consultando métricas de la campaña...</p>
-                  ) : selectedItem.campana_id ? (
-                    <MetricsBarChart metrics={selectedMetrics} />
-                  ) : (
-                    <p className="card-text">
-                      Este registro no está vinculado a una campaña con métricas numéricas.
-                    </p>
-                  )}
-                </div>
-
-                {/* Fuentes consultadas */}
-                <div className="history-block">
-                  <div className="card-step">Fuentes consultadas</div>
-                  {derivedSources.length === 0 ? (
-                    <p className="card-text">
-                      Sin fuentes declaradas aún para este registro.
-                    </p>
-                  ) : (
-                    <div className="audience-pills">
-                      {derivedSources.map((src) => (
-                        <span key={src} className="pill">
-                          {src}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Bloque Verde Esmeralda de Recomendación IA */}
-                <div className="history-ai-box">
-                  <div className="login-roles-header">
-                    <Sparkles size={16} color="#E6FF3A" />
-                    <span className="login-roles-label">
-                      RECOMENDACIÓN DE IA · SUJETA A REVISIÓN DEL EQUIPO
+                      {camp.fecha_fin
+                        ? `${formatDate(camp.fecha_inicio)} — ${formatDate(camp.fecha_fin)}`
+                        : formatDate(camp.fecha_inicio || camp.creado_en)}
                     </span>
                   </div>
 
-                  {aiError && (
-                    <div className="form-alert form-alert-error" role="alert">
-                      {aiError}
+                  <h2 className="stitch-camp-title">{camp.nombre}</h2>
+
+                  {(camp.objetivo || camp.descripcion) && (
+                    <p className="card-text" style={{ fontSize: '0.88rem' }}>
+                      {camp.objetivo || camp.descripcion}
+                    </p>
+                  )}
+
+                  {/* Indicadores reales de la campaña */}
+                  <div className="audience-pills">
+                    <span className="pill">
+                      <ListTodo size={13} style={{ display: 'inline', marginRight: 5 }} />
+                      Tareas: {completedTasks} / {detail.tasks.length}
+                    </span>
+                    <span className="pill">
+                      <Target size={13} style={{ display: 'inline', marginRight: 5 }} />
+                      Metas KPI: {detail.goals.length}
+                    </span>
+                    <span className={pendingAlerts > 0 ? 'pill pill-dato' : 'pill'}>
+                      {pendingAlerts > 0 ? (
+                        <AlertTriangle size={13} style={{ display: 'inline', marginRight: 5 }} />
+                      ) : (
+                        <CheckCircle2 size={13} style={{ display: 'inline', marginRight: 5 }} />
+                      )}
+                      Alertas pendientes: {pendingAlerts}
+                    </span>
+                    <span className="pill">
+                      <FileText size={13} style={{ display: 'inline', marginRight: 5 }} />
+                      Informes: {campReports.length}
+                    </span>
+                  </div>
+
+                  {/* Entregables / informes vinculados a esta campaña */}
+                  {campReports.length > 0 && (
+                    <div className="stitch-tasks-panel">
+                      <div className="card-step" style={{ marginBottom: 6 }}>
+                        Informes entregables de campaña
+                      </div>
+                      <ul className="dash-context-list">
+                        {campReports.slice(0, 3).map((rep) => (
+                          <li key={rep.id}>
+                            <strong>{rep.titulo || 'Informe de campaña'}</strong>
+                            <span className="hero-note">{formatDate(rep.creado_en)}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 
-                  {aiResult ? (
-                    <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
-                      {aiResult}
-                    </p>
-                  ) : selectedItem.resumen ? (
-                    <p className="login-roles-text">{selectedItem.resumen}</p>
-                  ) : (
-                    <p className="login-roles-text">
-                      Aún no hay una recomendación registrada para este elemento.
-                    </p>
-                  )}
-
-                  <div className="history-ai-actions">
-                    {canWrite && (
-                      <button
-                        type="button"
-                        className="btn btn-volt btn-pill"
-                        disabled={aiLoading}
-                        onClick={handleGenerateAiAnalysis}
-                      >
-                        {aiLoading ? 'Generando análisis...' : 'Generar análisis con IA'}
-                      </button>
-                    )}
-                    <Link to="/chat" className="dash-kpi-link dash-kpi-link-light">
-                      Continuar en el chat →
+                  <div className="geo-card-footer">
+                    <span className="hero-note">
+                      ID: {camp.id.slice(0, 8)}
+                    </span>
+                    <Link
+                      to="/campanas"
+                      className="btn btn-primary btn-pill"
+                      style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+                    >
+                      Abrir en Campañas →
                     </Link>
                   </div>
-                </div>
-              </section>
-            )}
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
