@@ -226,6 +226,36 @@ async function getTeamWorkload(organizacionId) {
   };
 }
 
+async function commitPilot({
+  organizacionId,
+  creadaPor,
+  nombre,
+  objetivo = null,
+  publico_objetivo = null,
+  descripcion = null,
+  presupuesto = null,
+  moneda = 'USD',
+  metas_proyectadas = [],
+  cronograma_tareas = [],
+  consultas_geo_iniciales = [],
+}) {
+  return campaignModel.commitPilotTransaction({
+    organizacionId,
+    creadaPor,
+    campaignInput: {
+      nombre,
+      descripcion,
+      objetivo,
+      publico_objetivo,
+      presupuesto,
+      moneda,
+    },
+    goalsInput: metas_proyectadas,
+    tasksInput: cronograma_tareas,
+    geoQueriesInput: consultas_geo_iniciales,
+  });
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -242,4 +272,5 @@ module.exports = {
   listAlerts,
   updateAlertStatus,
   getTeamWorkload,
+  commitPilot,
 };
