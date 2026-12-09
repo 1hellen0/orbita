@@ -6,6 +6,7 @@ const geoObserverAgent = require('../services/agents/geoObserverAgent');
 const mentionsEvidenceAgent = require('../services/agents/mentionsEvidenceAgent');
 const campaignMonitorAgent = require('../services/agents/campaignMonitorAgent');
 const strategyAdvisorAgent = require('../services/agents/strategyAdvisorAgent');
+const teamSupervisionAgent = require('../services/agents/teamSupervisionAgent');
 
 const AGENT_CATALOG = [
   { id: 'market_trends', nombre: 'Investigador de mercado y tendencias', endpoint: 'POST /api/agents/market-trends' },
@@ -127,6 +128,18 @@ async function runStrategyAdvisor(req, res, next) {
   }
 }
 
+async function runTeamSupervision(req, res, next) {
+  try {
+    const result = await teamSupervisionAgent.runTeamSupervision({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listAgents,
   listExecutions,
@@ -137,4 +150,5 @@ module.exports = {
   runMentionsEvidence,
   runCampaignMonitor,
   runStrategyAdvisor,
+  runTeamSupervision,
 };

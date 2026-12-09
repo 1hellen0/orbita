@@ -86,4 +86,12 @@ router.post(
   agentController.runStrategyAdvisor
 );
 
+router.post(
+  '/team-supervision',
+  authJwt,
+  requireOrgMembership,
+  requireRole('administrador'),
+  agentController.runTeamSupervision
+);
+
 module.exports = router;

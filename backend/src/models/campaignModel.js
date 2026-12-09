@@ -333,6 +333,38 @@ async function updateAlertStatus({ organizacionId, alertId, estado }) {
   return result.rows[0] || null;
 }
 
+async function getTeamWorkloadData(organizacionId) {
+  const [membersRes, campaignsRes, tasksRes] = await Promise.all([
+    db.query(
+      `SELECT m.usuario_id, u.nombre, u.correo, m.rol
+       FROM miembros_organizacion m
+       JOIN usuarios u ON u.id = m.usuario_id
+       WHERE m.organizacion_id = $1 AND m.activo = true AND u.activo = true
+       ORDER BY u.nombre ASC`,
+      [organizacionId]
+    ),
+    db.query(
+      `SELECT id, nombre, estado, creada_por
+       FROM campanas
+       WHERE organizacion_id = $1
+       ORDER BY creada_en DESC`,
+      [organizacionId]
+    ),
+    db.query(
+      `SELECT id, campana_id, asignada_a, titulo, completada
+       FROM tareas_campana
+       WHERE organizacion_id = $1`,
+      [organizacionId]
+    ),
+  ]);
+
+  return {
+    members: membersRes.rows || [],
+    campaigns: campaignsRes.rows || [],
+    tasks: tasksRes.rows || [],
+  };
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -351,4 +383,5 @@ module.exports = {
   createAlertIdempotent,
   listAlertsByCampaign,
   updateAlertStatus,
+  getTeamWorkloadData,
 };

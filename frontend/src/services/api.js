@@ -99,6 +99,7 @@ export const campaignsApi = {
   createMetric: (id, payload) => api.post(`/campaigns/${id}/metrics`, payload),
   listAlerts: (id) => api.get(`/campaigns/${id}/alerts`),
   updateAlertStatus: (alertId, estado) => api.patch(`/alerts/${alertId}/status`, { estado }),
+  getTeamWorkload: () => api.get('/campaigns/team-workload'),
 };
 
 export const brandsApi = {
@@ -123,6 +124,7 @@ export const agentsApi = {
   list: () => api.get('/agents'),
   listExecutions: () => api.get('/agents/executions'),
   runAgent: (slug, payload) => api.post(`/agents/${slug}`, payload),
+  runTeamSupervision: () => api.post('/agents/team-supervision', {}),
 };
 
 export const conversationsApi = {

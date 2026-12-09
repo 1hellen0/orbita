@@ -151,6 +151,15 @@ async function updateAlertStatus(req, res, next) {
   }
 }
 
+async function getTeamWorkload(req, res, next) {
+  try {
+    const workload = await campaignService.getTeamWorkload(orgId(req));
+    return res.status(200).json(workload);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -165,4 +174,5 @@ module.exports = {
   recordMetric,
   listAlerts,
   updateAlertStatus,
+  getTeamWorkload,
 };
