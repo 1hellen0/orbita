@@ -1,5 +1,6 @@
 process.env.NODE_ENV = 'test';
 
+const { env } = require('../src/config/env');
 const { searchWeb } = require('../src/services/integrations/tavilySearchClient');
 
 describe('tavilySearchClient', () => {
@@ -8,6 +9,7 @@ describe('tavilySearchClient', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     delete process.env.TAVILY_API_KEY;
+    env.tavilyApiKey = '';
     global.fetch = jest.fn();
   });
 
