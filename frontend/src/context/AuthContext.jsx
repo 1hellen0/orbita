@@ -15,7 +15,15 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(Boolean(token));
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const activeToken = localStorage.getItem(TOKEN_KEY);
+    if (activeToken) {
+      try {
+        await api.post('/auth/logout', {}, { token: activeToken, skipUnauthorizedHandler: true });
+      } catch (_err) {
+        // Incluso si la red falla, limpiamos la sesión local sin trabar al usuario
+      }
+    }
     clearSessionStorage();
     setToken(null);
     setUser(null);

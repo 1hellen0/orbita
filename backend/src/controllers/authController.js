@@ -27,4 +27,16 @@ async function me(req, res, next) {
   }
 }
 
-module.exports = { register, login, me };
+async function logout(req, res, next) {
+  try {
+    const result = await authService.logout({
+      token: req.token,
+      user: req.user,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { register, login, me, logout };
