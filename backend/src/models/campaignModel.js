@@ -365,6 +365,104 @@ async function getTeamWorkloadData(organizacionId) {
   };
 }
 
+async function commitPilotTransaction({
+  organizacionId,
+  creadaPor,
+  campaignInput,
+  goalsInput = [],
+  tasksInput = [],
+  geoQueriesInput = [],
+}) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    const campRes = await client.query(
+      `INSERT INTO campanas (
+         organizacion_id, creada_por, nombre, descripcion, objetivo, publico_objetivo, estado, presupuesto, moneda
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, 'planificacion', $7, $8)
+       RETURNING id, organizacion_id, marca_id, creada_por, nombre, descripcion, objetivo,
+                 publico_objetivo, estado, presupuesto, moneda, creada_en, actualizada_en`,
+      [
+        organizacionId,
+        creadaPor,
+        String(campaignInput.nombre || '').trim().slice(0, 180),
+        campaignInput.descripcion || null,
+        campaignInput.objetivo || null,
+        campaignInput.publico_objetivo || null,
+        campaignInput.presupuesto !== undefined && campaignInput.presupuesto !== '' && campaignInput.presupuesto !== null
+          ? Number(campaignInput.presupuesto)
+          : null,
+        campaignInput.moneda || 'USD',
+      ]
+    );
+    const campaign = campRes.rows[0];
+
+    const goals = [];
+    for (const g of goalsInput) {
+      const gRes = await client.query(
+        `INSERT INTO metas_campana (organizacion_id, campana_id, nombre_metrica, valor_objetivo, unidad)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, organizacion_id, campana_id, nombre_metrica, valor_objetivo, unidad, creada_en`,
+        [
+          organizacionId,
+          campaign.id,
+          String(g.nombre_kpi || g.nombre_metrica || 'KPI').slice(0, 100),
+          Number(g.valor_objetivo) || 0,
+          g.unidad ? String(g.unidad).slice(0, 40) : null,
+        ]
+      );
+      goals.push(gRes.rows[0]);
+    }
+
+    const tasks = [];
+    for (const t of tasksInput) {
+      const days = Number(t.dias_desde_inicio);
+      const fechaLimite = Number.isFinite(days) && days > 0
+        ? new Date(Date.now() + days * 86400000).toISOString()
+        : null;
+      const tRes = await client.query(
+        `INSERT INTO tareas_campana (organizacion_id, campana_id, titulo, descripcion, fecha_limite)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, organizacion_id, campana_id, titulo, descripcion, completada, fecha_limite, creada_en`,
+        [
+          organizacionId,
+          campaign.id,
+          String(t.titulo || 'Tarea de campaña').slice(0, 180),
+          t.descripcion || null,
+          fechaLimite,
+        ]
+      );
+      tasks.push(tRes.rows[0]);
+    }
+
+    const geo_queries = [];
+    for (const q of geoQueriesInput) {
+      const texto = String(q.prompt_texto || q.texto || '').trim();
+      if (!texto) continue;
+      const etiquetas = q.plataforma_objetivo
+        ? JSON.stringify([q.plataforma_objetivo])
+        : null;
+      const qRes = await client.query(
+        `INSERT INTO consultas_geo (organizacion_id, creada_por, texto, etiquetas, frecuencia)
+         VALUES ($1, $2, $3, $4::jsonb, 'bajo_demanda')
+         RETURNING id, organizacion_id, creada_por, texto, etiquetas, frecuencia, activa, creada_en`,
+        [organizacionId, creadaPor, texto, etiquetas]
+      );
+      geo_queries.push(qRes.rows[0]);
+    }
+
+    await client.query('COMMIT');
+    return { campaign, goals, tasks, geo_queries };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -384,4 +482,5 @@ module.exports = {
   listAlertsByCampaign,
   updateAlertStatus,
   getTeamWorkloadData,
+  commitPilotTransaction,
 };

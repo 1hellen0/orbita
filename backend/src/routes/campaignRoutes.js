@@ -32,6 +32,16 @@ router.get(
   requireRole('administrador'),
   campaignController.getTeamWorkload
 );
+router.post(
+  '/campaigns/pilot-commit',
+  authJwt,
+  requireOrgMembership,
+  requireRole(...WRITE_ROLES),
+  validateBody([
+    { field: 'nombre', required: true, type: 'string', minLength: 2, maxLength: 180 },
+  ]),
+  campaignController.commitPilot
+);
 router.get('/campaigns/:id', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.getCampaignById);
 router.patch(
   '/campaigns/:id',
