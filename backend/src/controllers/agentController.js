@@ -9,15 +9,19 @@ const strategyAdvisorAgent = require('../services/agents/strategyAdvisorAgent');
 const teamSupervisionAgent = require('../services/agents/teamSupervisionAgent');
 const campaignPilotAgent = require('../services/agents/campaignPilotAgent');
 
+const AGENT_RUN_ROLES = ['administrador', 'analista'];
+
 const AGENT_CATALOG = [
-  { id: 'market_trends', nombre: 'Investigador de mercado y tendencias', endpoint: 'POST /api/agents/market-trends' },
-  { id: 'audience_analyst', nombre: 'Analista de audiencia', endpoint: 'POST /api/agents/audience' },
-  { id: 'competitive_intel', nombre: 'Inteligencia competitiva', endpoint: 'POST /api/agents/competitive-intel' },
-  { id: 'geo_observer', nombre: 'Ejecutor del Observatorio GEO', endpoint: 'POST /api/agents/geo-observer' },
-  { id: 'mentions_evidence', nombre: 'Analista de menciones y evidencias', endpoint: 'POST /api/agents/mentions-evidence' },
-  { id: 'campaign_monitor', nombre: 'Monitor de salud de campaña', endpoint: 'POST /api/agents/campaign-monitor' },
-  { id: 'conversational_history', nombre: 'Analista conversacional e histórico', endpoint: 'POST /api/conversations/:id/messages' },
-  { id: 'strategy_advisor', nombre: 'Estratega y recomendador', endpoint: 'POST /api/agents/strategy-advisor' },
+  { id: 'market_trends', nombre: 'Investigador de mercado y tendencias', endpoint: 'POST /api/agents/market-trends', roles: AGENT_RUN_ROLES },
+  { id: 'audience_analyst', nombre: 'Analista de audiencia', endpoint: 'POST /api/agents/audience', roles: AGENT_RUN_ROLES },
+  { id: 'competitive_intel', nombre: 'Inteligencia competitiva', endpoint: 'POST /api/agents/competitive-intel', roles: AGENT_RUN_ROLES },
+  { id: 'geo_observer', nombre: 'Ejecutor del Observatorio GEO', endpoint: 'POST /api/agents/geo-observer', roles: AGENT_RUN_ROLES },
+  { id: 'mentions_evidence', nombre: 'Analista de menciones y evidencias', endpoint: 'POST /api/agents/mentions-evidence', roles: AGENT_RUN_ROLES },
+  { id: 'campaign_monitor', nombre: 'Monitor de salud de campaña', endpoint: 'POST /api/agents/campaign-monitor', roles: AGENT_RUN_ROLES },
+  { id: 'conversational_history', nombre: 'Analista conversacional e histórico', endpoint: 'POST /api/conversations/:id/messages', roles: AGENT_RUN_ROLES },
+  { id: 'strategy_advisor', nombre: 'Estratega y recomendador', endpoint: 'POST /api/agents/strategy-advisor', roles: AGENT_RUN_ROLES },
+  { id: 'team_supervision', nombre: 'Supervisión de carga del equipo', endpoint: 'POST /api/agents/team-supervision', roles: ['administrador'] },
+  { id: 'campaign_pilot', nombre: 'Piloto visual de campaña', endpoint: 'POST /api/agents/campaign-pilot', roles: AGENT_RUN_ROLES },
 ];
 
 function orgId(req) {
