@@ -25,6 +25,13 @@ router.post(
   ]),
   campaignController.createCampaign
 );
+router.get(
+  '/campaigns/team-workload',
+  authJwt,
+  requireOrgMembership,
+  requireRole('administrador'),
+  campaignController.getTeamWorkload
+);
 router.get('/campaigns/:id', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.getCampaignById);
 router.patch(
   '/campaigns/:id',
