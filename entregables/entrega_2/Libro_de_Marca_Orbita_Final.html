@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Libro de Marca — ÓRBITA (Versión Final)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Faustina:wght@500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --papel-calido: #F5F0E6;
+        --surface-low: #EFE9DC;
+        --surface: #E8E1D2;
+        --surface-high: #DED6C4;
+        --tinta-oscura: #151519;
+        --on-surface-variant: #47464B;
+        --outline: #78767B;
+        --outline-variant: #C8C5CB;
+        --verde-esmeralda: #06392C;
+        --lila-suave: #CD9BFF;
+        --amarillo-voltio: #E6FF3A;
+        --error: #BA1A1A;
+        --font-display: 'Faustina', Georgia, serif;
+        --font-body: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'Red Hat Mono', ui-monospace, monospace;
+      }
+
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-body);
+        background: var(--papel-calido);
+        color: var(--tinta-oscura);
+        line-height: 1.55;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .page {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 36px 28px;
+      }
+
+      .cover {
+        background-color: var(--papel-calido);
+        background-image:
+          linear-gradient(to right, rgba(6, 57, 44, 0.06) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(6, 57, 44, 0.06) 1px, transparent 1px);
+        background-size: 28px 28px;
+        border: 2px solid var(--tinta-oscura);
+        border-radius: 16px;
+        padding: 40px 36px;
+        margin-bottom: 32px;
+      }
+
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--verde-esmeralda);
+        margin-bottom: 10px;
+      }
+
+      h1 {
+        font-family: var(--font-display);
+        font-size: 2.7rem;
+        line-height: 1.08;
+        margin-bottom: 12px;
+      }
+
+      h2 {
+        font-family: var(--font-display);
+        font-size: 1.75rem;
+        line-height: 1.15;
+        margin-bottom: 10px;
+        color: var(--tinta-oscura);
+      }
+
+      h3 {
+        font-family: var(--font-display);
+        font-size: 1.2rem;
+        margin-bottom: 6px;
+      }
+
+      p {
+        font-size: 0.94rem;
+        color: var(--on-surface-variant);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 9999px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 600;
+        border: 1.5px solid var(--tinta-oscura);
+        background: var(--amarillo-voltio);
+        color: var(--tinta-oscura);
+      }
+
+      .section {
+        background: #FFFFFF;
+        border: 1px solid var(--outline-variant);
+        border-radius: 16px;
+        padding: 26px 28px;
+        margin-bottom: 24px;
+        page-break-inside: avoid;
+      }
+
+      .section-paper {
+        background: var(--surface-low);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        margin-top: 14px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .logo-box {
+        border-radius: 12px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        border: 1.5px solid var(--tinta-oscura);
+      }
+
+      .logo-box-light {
+        background: var(--papel-calido);
+      }
+
+      .logo-box-dark {
+        background: var(--verde-esmeralda);
+        color: var(--papel-calido);
+      }
+
+      .brand-lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-wordmark {
+        font-family: var(--font-display);
+        font-size: 1.6rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .swatch-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .swatch {
+        border: 1px solid var(--outline-variant);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #FFFFFF;
+      }
+
+      .swatch-color {
+        height: 58px;
+        border-bottom: 1px solid var(--outline-variant);
+      }
+
+      .swatch-meta {
+        padding: 10px 12px;
+      }
+
+      .swatch-name {
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: var(--tinta-oscura);
+      }
+
+      .swatch-hex {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--outline);
+      }
+
+      .type-card {
+        background: var(--papel-calido);
+        border: 1px solid var(--outline-variant);
+        border-radius: 12px;
+        padding: 16px;
+      }
+
+      .radius-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .radius-chip {
+        background: var(--papel-calido);
+        border: 1.5px solid var(--verde-esmeralda);
+        padding: 10px 16px;
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 600;
+      }
+
+      .app-card {
+        background: var(--papel-calido);
+        border: 1px solid var(--outline-variant);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+
+      ul {
+        padding-left: 18px;
+        margin-top: 8px;
+        font-size: 0.9rem;
+        color: var(--on-surface-variant);
+      }
+
+      li {
+        margin-bottom: 4px;
+      }
+
+      footer {
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--outline);
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <!-- Portada -->
+      <header class="cover">
+        <span class="pill">LIBRO DE MARCA · VERSIÓN FINAL (ENTREGA 2)</span>
+        <div style="margin: 22px 0 18px">
+          <span class="brand-lockup">
+            <svg width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 11V6C4 4.895 4.895 4 6 4H11" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M29 4H34C35.105 4 36 4.895 36 6V11" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M4 29V34C4 35.105 4.895 36 6 36H11" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M29 36H34C35.105 36 36 35.105 36 34V29" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="20" cy="20" r="10.5" stroke="#06392C" stroke-width="2.2"/>
+              <path d="M12.2 13.2C15.9 9.2 22.4 8.6 26.8 11.9" stroke="#CD9BFF" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="20" cy="20" r="3.2" fill="#06392C"/>
+              <circle cx="28.2" cy="13.2" r="3.2" fill="#E6FF3A" stroke="#06392C" stroke-width="1.8"/>
+            </svg>
+            <span class="brand-wordmark" style="color: #151519">ÓRBITA</span>
+          </span>
+        </div>
+        <h1>Identidad Visual y Sistema de Diseño Oficial</h1>
+        <p style="max-width: 660px; font-size: 1rem">
+          Guía oficial alineada 100 % con la implementación final en <code>frontend/src/styles/orbita.css</code>
+          y <code>BrandLogo.jsx</code>. Cada señal conduce a su evidencia.
+        </p>
+        <p style="margin-top: 16px; font-family: var(--font-mono); font-size: 0.78rem; color: #06392C">
+          Estudiante: Hellen Quesada Rojas · Programa Desarrollo Web Full Stack — FWD Costa Rica · Diciembre 2026
+        </p>
+      </header>
+
+      <!-- 1. Esencia, propósito y tono de voz -->
+      <section class="section section-paper">
+        <div class="eyebrow">01 · ESENCIA, PROPÓSITO Y TONO DE VOZ</div>
+        <h2>Claridad editorial y criterio humano frente al ruido de la IA</h2>
+        <p>
+          <strong>ÓRBITA</strong> existe para ayudar a equipos de marketing, agencias y empresas turísticas
+          a planificar campañas y observar cómo los motores generativos representan su marca, siempre con
+          evidencia verificable.
+        </p>
+        <div class="grid-3">
+          <div class="app-card">
+            <h3>Transparencia estricta</h3>
+            <p>Separamos visualmente el dato observado (citas públicas, URLs, fechas) de las conclusiones generadas por IA.</p>
+          </div>
+          <div class="app-card">
+            <h3>Control humano siempre</h3>
+            <p>Ningún agente publica ni modifica campañas sin revisión. Las acciones <em>IA-to-Workflow</em> requieren confirmación explícita.</p>
+          </div>
+          <div class="app-card">
+            <h3>Tono de voz</h3>
+            <p>Directo, sereno, técnico sin jerga innecesaria y honesto cuando faltan fuentes o datos (<code>sin_fuente</code>).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Logotipo oficial -->
+      <section class="section">
+        <div class="eyebrow">02 · LOGOTIPO OFICIAL (BRANDLOGO SVG)</div>
+        <h2>El visor orbital: observación, arco de eco y punto de señal</h2>
+        <p>
+          El isotipo oficial combina cuatro esquinas de visor (<code>#06392C</code>), un anillo orbital
+          (<code>#06392C</code>), el arco de resonancia en Lila Suave (<code>#CD9BFF</code>) y el satélite
+          de señal en Amarillo Voltio (<code>#E6FF3A</code>) con borde Verde Esmeralda, acompañado del
+          wordmark <strong>ÓRBITA</strong> en <code>Faustina Bold</code>.
+        </p>
+
+        <div class="grid-2">
+          <div class="logo-box logo-box-light">
+            <span class="brand-lockup">
+              <svg width="44" height="44" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 11V6C4 4.895 4.895 4 6 4H11" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M29 4H34C35.105 4 36 4.895 36 6V11" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M4 29V34C4 35.105 4.895 36 6 36H11" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M29 36H34C35.105 36 36 35.105 36 34V29" stroke="#06392C" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="20" cy="20" r="10.5" stroke="#06392C" stroke-width="2.2"/>
+                <path d="M12.2 13.2C15.9 9.2 22.4 8.6 26.8 11.9" stroke="#CD9BFF" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="20" cy="20" r="3.2" fill="#06392C"/>
+                <circle cx="28.2" cy="13.2" r="3.2" fill="#E6FF3A" stroke="#06392C" stroke-width="1.8"/>
+              </svg>
+              <span class="brand-wordmark" style="color: #151519">ÓRBITA</span>
+            </span>
+            <span class="swatch-hex">Versión principal sobre Papel Cálido (#F5F0E6)</span>
+          </div>
+
+          <div class="logo-box logo-box-dark">
+            <span class="brand-lockup">
+              <svg width="44" height="44" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 11V6C4 4.895 4.895 4 6 4H11" stroke="#F5F0E6" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M29 4H34C35.105 4 36 4.895 36 6V11" stroke="#F5F0E6" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M4 29V34C4 35.105 4.895 36 6 36H11" stroke="#F5F0E6" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M29 36H34C35.105 36 36 35.105 36 34V29" stroke="#F5F0E6" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="20" cy="20" r="10.5" stroke="#F5F0E6" stroke-width="2.2"/>
+                <path d="M12.2 13.2C15.9 9.2 22.4 8.6 26.8 11.9" stroke="#CD9BFF" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="20" cy="20" r="3.2" fill="#F5F0E6"/>
+                <circle cx="28.2" cy="13.2" r="3.2" fill="#E6FF3A" stroke="#06392C" stroke-width="1.8"/>
+              </svg>
+              <span class="brand-wordmark" style="color: #F5F0E6">ÓRBITA</span>
+            </span>
+            <span class="swatch-hex" style="color: #EFE9DC">Versión invertida sobre Verde Esmeralda (#06392C)</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="app-card">
+            <h3>Usos correctos</h3>
+            <ul>
+              <li>Mantener espacio de resguardo equivalente al tamaño del centro del visor.</li>
+              <li>Usar sobre Papel Cálido (<code>#F5F0E6</code>), blanco o Verde Esmeralda (<code>#06392C</code>).</li>
+            </ul>
+          </div>
+          <div class="app-card">
+            <h3>Usos incorrectos</h3>
+            <ul>
+              <li>No deformar proporciones ni reemplazar el punto <code>#E6FF3A</code> por otros tonos.</li>
+              <li>No colocar sobre fotografías sin contraste ni cambiar <code>Faustina</code> por otra tipografía.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Paleta cromática oficial (regla 60/30/10) -->
+      <section class="section">
+        <div class="eyebrow">03 · PALETA CROMÁTICA OFICIAL (REGLA 60 / 30 / 10)</div>
+        <h2>Superficies editoriales y acentos funcionales</h2>
+        <p>
+          La paleta combina superficies cálidas neutras con <strong>Verde Esmeralda (60 %)</strong> como
+          ancla institucional, <strong>Lila Suave (30 %)</strong> para estados intermedios y ecos de terceros,
+          y <strong>Amarillo Voltio (10 %)</strong> reservado a alertas activas, señales y llamados clave.
+        </p>
+
+        <div class="swatch-grid">
+          <div class="swatch">
+            <div class="swatch-color" style="background: #F5F0E6"></div>
+            <div class="swatch-meta">
+              <div class="swatch-name">Papel Cálido (Base)</div>
+              <div class="swatch-hex">#F5F0E6 · Surface low #EFE9DC</div>
+            </div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: #E8E1D2"></div>
+            <div class="swatch-meta">
+              <div class="swatch-name">Superficie / Alta</div>
+              <div class="swatch-hex">#E8E1D2 · High #DED6C4</div>
+            </div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: #151519"></div>
+            <div class="swatch-meta">
+              <div class="swatch-name">Tinta Oscura</div>
+              <div class="swatch-hex">#151519 · Texto y bordes 2px</div>
+            </div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: #06392C"></div>
+            <div class="swatch-meta">
+              <div class="swatch-name">Verde Esmeralda (60 %)</div>
+              <div class="swatch-hex">#06392C · Primario y IA</div>
+            </div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: #CD9BFF"></div>
+            <div class="swatch-meta">
+              <div class="swatch-name">Lila Suave (30 %)</div>
+              <div class="swatch-hex">#CD9BFF · Ecos y estados</div>
+            </div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: #E6FF3A"></div>
+            <div class="swatch-meta">
+              <div class="swatch-name">Amarillo Voltio (10 %)</div>
+              <div class="swatch-hex">#E6FF3A · Señal · Error #BA1A1A</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Sistema tipográfico -->
+      <section class="section section-paper">
+        <div class="eyebrow">04 · SISTEMA TIPOGRÁFICO OFICIAL</div>
+        <h2>Tres familias con roles complementarios</h2>
+        <div class="grid-3">
+          <div class="type-card">
+            <div class="swatch-hex">DISPLAY / TITULARES</div>
+            <div style="font-family: var(--font-display); font-size: 1.65rem; font-weight: 700; margin: 6px 0">
+              Faustina
+            </div>
+            <p>Pesos 500, 600 y 700. Aporta autoridad editorial en titulares, wordmark y tarjetas clave.</p>
+          </div>
+          <div class="type-card">
+            <div class="swatch-hex">INTERFAZ Y CUERPO</div>
+            <div style="font-family: var(--font-body); font-size: 1.5rem; font-weight: 600; margin: 6px 0">
+              Instrument Sans
+            </div>
+            <p>Pesos 400–700. Lectura limpia en formularios, descripciones, tablas y navegación.</p>
+          </div>
+          <div class="type-card">
+            <div class="swatch-hex">DATOS Y BITÁCORA</div>
+            <div style="font-family: var(--font-mono); font-size: 1.35rem; font-weight: 600; margin: 6px 0">
+              Red Hat Mono
+            </div>
+            <p>Pesos 400–600. Etiquetas técnicas, fechas, métricas, badges de estado y auditoría.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Retícula, radios y aplicaciones -->
+      <section class="section">
+        <div class="eyebrow">05 · RETÍCULA, RADIOS Y APLICACIONES EN PANTALLAS</div>
+        <h2>Geometría consistente en escritorio y móvil</h2>
+        <p>
+          Cuadrícula editorial sutil (<code>32px × 32px</code> en <code>rgba(6,57,44,0.055)</code>) reservada
+          para el hero público y vistas de acceso/confirmación. Radios estandarizados en todo el sistema:
+        </p>
+        <div class="radius-row">
+          <span class="radius-chip" style="border-radius: 4px">4px · Badges mini</span>
+          <span class="radius-chip" style="border-radius: 8px">8px · Inputs / Botones</span>
+          <span class="radius-chip" style="border-radius: 12px">12px · Tarjetas</span>
+          <span class="radius-chip" style="border-radius: 16px">16px · Paneles Stitch</span>
+          <span class="radius-chip" style="border-radius: 9999px">9999px · Pills / CTA</span>
+        </div>
+
+        <div class="grid-3" style="margin-top: 18px">
+          <div class="app-card">
+            <h3>Landing &amp; Acceso</h3>
+            <p>Visor editorial en capas (<code>#06392C</code> + <code>#CD9BFF</code>), FAQ oscuro <code>#151519</code> y modal QR móvil.</p>
+          </div>
+          <div class="app-card">
+            <h3>Campañas &amp; Chat</h3>
+            <p>Tarjetas diferenciadas por estado, botones <em>IA-to-Workflow</em> y separación de contexto vs conclusión IA.</p>
+          </div>
+          <div class="app-card">
+            <h3>GEO, Ecos &amp; Auditoría</h3>
+            <p>Constelación SVG orbital sobre <code>#06392C</code> y bitácora cronológica diferenciando acción humana vs Sistema/IA.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        ÓRBITA · Libro de Marca Oficial (Entrega 2) · Cada señal conduce a su evidencia.
+      </footer>
+    </div>
+  </body>
+</html>
