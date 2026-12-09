@@ -9,6 +9,7 @@ import {
   Users,
   Lock,
   Calendar,
+  Sparkles,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
@@ -58,6 +59,7 @@ function formatDate(dateStr) {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const isAdmin = user?.rol === 'administrador';
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const orgName = user?.organizacion_nombre || 'tu organización';
 
@@ -70,6 +72,12 @@ export default function DashboardPage() {
   const [executions, setExecutions] = useState([]);
   const [togglingTaskId, setTogglingTaskId] = useState(null);
 
+  // Admin-only team supervision state
+  const [teamWorkload, setTeamWorkload] = useState([]);
+  const [teamAiLoading, setTeamAiLoading] = useState(false);
+  const [teamAiResult, setTeamAiResult] = useState(null);
+  const [teamAiError, setTeamAiError] = useState('');
+
   useEffect(() => {
     let active = true;
 
@@ -77,13 +85,18 @@ export default function DashboardPage() {
       setLoading(true);
       setError('');
       try {
-        const [campRes, geoRes, execRes] = await Promise.allSettled([
+        const [campRes, geoRes, execRes, teamRes] = await Promise.allSettled([
           campaignsApi.list(),
           geoApi.getEchoMap(),
           agentsApi.listExecutions(),
+          isAdmin ? campaignsApi.getTeamWorkload() : Promise.resolve(null),
         ]);
 
         if (!active) return;
+
+        if (isAdmin && teamRes.status === 'fulfilled' && teamRes.value) {
+          setTeamWorkload(teamRes.value.miembros || []);
+        }
 
         const campList =
           campRes.status === 'fulfilled'
@@ -167,6 +180,23 @@ export default function DashboardPage() {
       setError(err.message || 'No se pudo actualizar la tarea.');
     } finally {
       setTogglingTaskId(null);
+    }
+  };
+
+  const handleAnalyzeTeamWorkload = async () => {
+    if (!isAdmin || teamAiLoading) return;
+    setTeamAiLoading(true);
+    setTeamAiError('');
+    setTeamAiResult(null);
+    try {
+      const res = await agentsApi.runTeamSupervision();
+      setTeamAiResult(res?.resultado || res);
+    } catch (err) {
+      setTeamAiError(
+        err.message || 'No se pudo analizar la carga del equipo con IA en este momento.'
+      );
+    } finally {
+      setTeamAiLoading(false);
     }
   };
 
@@ -468,6 +498,103 @@ export default function DashboardPage() {
             </div>
           )}
         </section>
+
+        {/* Supervisión de equipo (Admin) */}
+        {isAdmin && (
+          <section className="dash-section" aria-label="Supervisión de equipo">
+            <div className="dash-section-head">
+              <div>
+                <div className="eyebrow">
+                  <Users size={15} /> SUPERVISIÓN EJECUTIVA · SOLO ADMINISTRADOR
+                </div>
+                <h2 className="section-heading">Supervisión de equipo (Admin)</h2>
+                <p className="card-text">
+                  Carga real de campañas y tareas por miembro activo de {orgName}.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                disabled={teamAiLoading}
+                onClick={handleAnalyzeTeamWorkload}
+              >
+                <Sparkles size={15} />
+                {teamAiLoading ? 'Analizando equipo...' : 'Analizar carga del equipo con IA'}
+              </button>
+            </div>
+
+            {teamAiError && (
+              <div className="form-alert form-alert-error" role="alert">
+                {teamAiError}
+              </div>
+            )}
+
+            {teamWorkload.length === 0 ? (
+              <div className="card dash-empty">
+                <p className="card-text">No se encontraron miembros activos en la organización.</p>
+              </div>
+            ) : (
+              <div className="grid-2" style={{ marginBottom: 18 }}>
+                {teamWorkload.map((member) => (
+                  <article key={member.usuario_id} className="geo-editorial-card">
+                    <div className="dash-camp-top">
+                      <strong>{member.nombre}</strong>
+                      <span className="status-pill status-pill-lilac">{member.rol}</span>
+                    </div>
+                    <span className="hero-note">{member.correo}</span>
+                    <div className="audience-pills">
+                      <span className="pill">Campañas: {member.campanas.length}</span>
+                      <span className="pill pill-dato">
+                        Pendientes: {member.tareas.pendientes}
+                      </span>
+                      <span className="pill">Completadas: {member.tareas.completadas}</span>
+                    </div>
+                    {member.campanas.length > 0 && (
+                      <p className="card-text" style={{ fontSize: '0.84rem' }}>
+                        <strong>En:</strong>{' '}
+                        {member.campanas.map((c) => `${c.nombre} (${c.estado})`).join(' · ')}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {teamAiResult && (
+              <div className="history-ai-box">
+                <div className="login-roles-header">
+                  <Sparkles size={16} color="#E6FF3A" />
+                  <span className="login-roles-label">
+                    DIAGNÓSTICO EJECUTIVO DE EQUIPO · REVISIÓN HUMANA REQUERIDA
+                  </span>
+                </div>
+                <p className="login-roles-text">{teamAiResult.resumen_general}</p>
+                {Array.isArray(teamAiResult.cuellos_de_botella) &&
+                  teamAiResult.cuellos_de_botella.length > 0 && (
+                    <div style={{ marginBottom: 12 }}>
+                      <div className="login-roles-label">CUELLOS DE BOTELLA</div>
+                      <ul className="legal-list" style={{ color: '#F5F0E6', marginTop: 6 }}>
+                        {teamAiResult.cuellos_de_botella.map((item, i) => (
+                          <li key={i}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                {Array.isArray(teamAiResult.recomendaciones) &&
+                  teamAiResult.recomendaciones.length > 0 && (
+                    <div>
+                      <div className="login-roles-label">RECOMENDACIONES DE REASIGNACIÓN</div>
+                      <ul className="legal-list" style={{ color: '#E6FF3A', marginTop: 6 }}>
+                        {teamAiResult.recomendaciones.map((item, i) => (
+                          <li key={i}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Equipo y permisos */}
         <section className="dash-section">

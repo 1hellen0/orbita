@@ -184,6 +184,48 @@ async function updateAlertStatus({ organizacionId, alertId, estado }) {
   return updated;
 }
 
+async function getTeamWorkload(organizacionId) {
+  const { members, campaigns, tasks } = await campaignModel.getTeamWorkloadData(organizacionId);
+  const campaignById = new Map(campaigns.map((c) => [c.id, c]));
+
+  const miembros = members.map((member) => {
+    const memberTasks = tasks.filter((t) => t.asignada_a === member.usuario_id);
+    const completadas = memberTasks.filter((t) => Boolean(t.completada)).length;
+    const pendientes = memberTasks.length - completadas;
+
+    const campMap = new Map();
+    campaigns
+      .filter((c) => c.creada_por === member.usuario_id)
+      .forEach((c) => campMap.set(c.id, { id: c.id, nombre: c.nombre, estado: c.estado }));
+    memberTasks.forEach((t) => {
+      const c = campaignById.get(t.campana_id);
+      if (c && !campMap.has(c.id)) {
+        campMap.set(c.id, { id: c.id, nombre: c.nombre, estado: c.estado });
+      }
+    });
+
+    return {
+      usuario_id: member.usuario_id,
+      nombre: member.nombre,
+      correo: member.correo,
+      rol: member.rol,
+      campanas: Array.from(campMap.values()),
+      tareas: {
+        pendientes,
+        en_progreso: 0,
+        completadas,
+        total: memberTasks.length,
+      },
+    };
+  });
+
+  return {
+    organizacion_id: organizacionId,
+    total_miembros: miembros.length,
+    miembros,
+  };
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -199,4 +241,5 @@ module.exports = {
   calculateKpiDeviation,
   listAlerts,
   updateAlertStatus,
+  getTeamWorkload,
 };
