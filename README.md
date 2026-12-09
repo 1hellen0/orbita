@@ -1,62 +1,94 @@
-# Órbita
+# ÓRBITA — Plataforma de Campañas, Observatorio GEO y Marketing con Evidencia
 
-Plataforma conceptual de marketing con inteligencia artificial orientada a ayudar a equipos de marketing a planificar, monitorear y analizar campañas con evidencia.
-
-> **Estado del proyecto (4 de diciembre de 2026):** Primer avance teórico entregado (3 de diciembre de 2026) y esquema relacional inicial aplicado y validado en el entorno de desarrollo `orbita dev` (18 tablas, 7 enums, 39 claves foráneas, Data API desactivada y privilegios de tabla revocados para `anon` y `authenticated`; RLS deshabilitado sin políticas). El proyecto principal de producción no se ha modificado. **Todavía no existe una aplicación funcional, backend Express, frontend React, autenticación propia (`bcrypt`/JWT), agentes de IA activos, automatizaciones conectadas ni pruebas implementadas.**
+**ÓRBITA** es una plataforma web multi-organización diseñada para que agencias, empresas turísticas, equipos de marketing y pymes planifiquen, monitoreen y analicen campañas con **evidencia trazable**, separando estrictamente el dato observado de las sugerencias generadas por inteligencia artificial y manteniendo siempre la revisión humana.
 
 ---
 
-## Problema que resuelve
+## Stack tecnológico real
 
-Los equipos de marketing suelen tomar decisiones con información dispersa y difícil de contrastar. **Órbita** busca centralizar el contexto de cada campaña en un solo espacio privado, reuniendo:
+- **Frontend (`frontend/`):** React 18 + Vite 6 + React Router 7 + Lucide Icons + `qrcode.react`.
+- **Backend (`backend/`):** Node.js + Express 4 en arquitectura por capas (`routes` → `controllers` → `services` → `models`), autenticación propia con `bcrypt` + JWT (con revocación real en `POST /api/auth/logout`), RBAC por organización, `helmet`, `cors` y `express-rate-limit`.
+- **Base de datos (`supabase/migrations/` y `database/`):** PostgreSQL alojado en Supabase conectado directamente desde Express con `pg` (sin usar Supabase Auth ni Data API desde el frontend).
+- **Inteligencia Artificial y búsqueda (`backend/src/services/ai/` e `integrations/`):**
+  - Proveedores de IA intercambiables: **DeepSeek** (`deepseek-chat`) o **Google Gemini** (`gemini-2.5-flash`) mediante `AI_PROVIDER`.
+  - Búsqueda web pública con **Tavily Search** (`TAVILY_API_KEY`).
+  - 8 agentes especializados con registro auditable en `ejecuciones_ia`.
+- **Automatización (`n8n/`):** 3 flujos exportados en JSON (Observatorio GEO programado, monitoreo de campañas y alertas, y solicitudes de eliminación de datos bajo la Ley N.° 8968 de Costa Rica).
 
-- **Investigación previa al lanzamiento:** señales de audiencia/demanda, campañas públicas de competidores y observación de presencia de marca en respuestas de IA, siempre con fuentes y fechas.
-- **Seguimiento de campañas lanzadas:** registro de métricas, comparación frente a metas y detección de desviaciones.
-- **Análisis de resultados e historial:** conservación de aprendizajes de campañas pasadas para consultarlos en nuevas decisiones.
-- **Alertas internas:** recordatorios cuando se acerca la fecha estimada de lanzamiento y existen tareas de preparación incompletas.
+---
 
-## Alcance de la inteligencia artificial (diseñado, no implementado)
+## Instalación y puesta en marcha local
 
-El diseño conceptual contempla agentes de IA especializados con revisión humana obligatoria para:
+### 1. Clonar el repositorio e instalar dependencias
+```bash
+git clone https://github.com/1hellen0/orbita.git
+cd orbita
 
-- Apoyar la investigación de información pública de la competencia y señales de demanda.
-- Analizar datos registrados de campañas, explicar desviaciones y sugerir medidas de contingencia.
-- Responder preguntas en lenguaje natural sobre el historial de campañas del espacio autorizado, indicando qué datos se utilizaron y señalando si falta información.
-- Apoyar la generación de estadísticas, gráficas e informes descargables con fuentes.
+# Backend
+cd backend
+npm install
 
-*Nota:* Todas estas capacidades se encuentran definidas a nivel conceptual y **todavía no están implementadas**.
+# Frontend
+cd ../frontend
+npm install
+```
 
-## Estado actual
+### 2. Configurar variables de entorno
+Copia los archivos de ejemplo (nunca subas `.env` reales al repositorio):
 
-- **Completado / validado en desarrollo (`orbita dev`):**
-  - Primer avance teórico entregado (3 de diciembre de 2026).
-  - Diagrama ER (`database/diagram/orbita.dbml`), diccionario de datos (`docs/database/diccionario_datos.md`), inventario de datos (`docs/gobernanza/inventario_datos.md`) y ADR de acceso a base de datos (`docs/architecture/ADR-0001-acceso-a-base-de-datos.md`).
-  - Migración inicial aplicada y validada en el entorno de desarrollo `orbita dev` (18 tablas, 7 enums, 39 claves foráneas, 152 columnas verificadas contra el DBML, índices únicos y restricción `chk_informes_fuente_por_tipo`). El proyecto principal de producción no se ha modificado.
-  - Data API de Supabase desactivada en `orbita dev` y segunda migración aplicada revocando todos los privilegios actuales y predeterminados de tabla para `anon` y `authenticated` (RLS permanece deshabilitado y sin políticas; `service_role` se mantiene como credencial privilegiada exclusivamente del lado servidor).
-- **Pendiente:** Mockups de pantallas nuevas de campañas, implementación del frontend React y backend Express, autenticación propia (`bcrypt` y JWT) y autorización por rol/membresía, integraciones de IA y APIs externas, exportación de workflows en `n8n`, textos legales, pruebas unitarias y configuración/despliegue en producción (incluida la decisión sobre RLS antes de producción).
-- **Próximo hito:** Segundo avance obligatorio el 9 de diciembre de 2026.
+- **Backend:** copia `backend/.env.example` a `backend/.env` y completa:
+  - `DATABASE_URL` (conexión PostgreSQL a Supabase / `orbita dev`)
+  - `JWT_SECRET` (secreto aleatorio largo)
+  - `CORS_ORIGIN=http://localhost:5173`
+  - `AI_PROVIDER=deepseek` (o `gemini`) junto con `DEEPSEEK_API_KEY` / `GEMINI_API_KEY` y `TAVILY_API_KEY`
+- **Frontend:** copia `frontend/.env.example` a `frontend/.env`:
+  - `VITE_API_URL=http://localhost:3001/api`
 
-## Stack tecnológico propuesto
+### 3. Aplicar migraciones y datos de prueba (seed)
+Ejecuta en orden contra tu base de datos PostgreSQL:
+1. `supabase/migrations/20261205000000_campaign_geo_governance_v2.sql`
+2. `supabase/migrations/20261208000000_revoked_tokens.sql`
+3. `database/seeds/seed.sql` *(crea la organización demo y los 4 usuarios por rol)*
 
-Según la guía oficial del proyecto final:
+### 4. Arrancar en desarrollo local
+```bash
+# Terminal 1 — Backend (http://localhost:3001)
+cd backend
+npm start
 
-| Capa | Tecnología | Estado |
+# Terminal 2 — Frontend (http://localhost:5173)
+cd frontend
+npm run dev
+```
+
+### 5. Ejecutar pruebas automatizadas y build
+```bash
+# Pruebas unitarias e integración del backend
+cd backend && npm test
+
+# Build de producción del frontend
+cd frontend && npm run build
+```
+
+---
+
+## Roles y credenciales demo (`database/seeds/seed.sql`)
+
+> Contraseña de prueba local para los 4 usuarios demo del seed: `password` *(solo para desarrollo/evaluación; no usar en producción).*
+
+| Rol | Correo demo | ¿Qué puede hacer en ÓRBITA? |
 | :--- | :--- | :--- |
-| Frontend | React | Propuesto (pendiente) |
-| Backend | Node.js con Express (arquitectura por capas) | Propuesto (pendiente) |
-| Base de datos | PostgreSQL alojado en Supabase | Esquema aplicado en `orbita dev`; producción pendiente |
-| Autenticación y seguridad | `bcrypt` y `JWT` emitidos y validados desde el backend Express | Propuesto (pendiente) |
-| Automatizaciones | `n8n` (tres workflows de negocio) | Propuesto (pendiente) |
+| **Administrador** | `admin.demo@orbita.example` | Control total de la organización: crea y edita campañas, tareas, metas KPI, métricas, marcas, competidores, consultas GEO, ejecuta los 8 agentes de IA, convierte sugerencias en tareas y consulta `/auditoria`. |
+| **Analista** | `analista.demo@orbita.example` | Operación diaria completa: crea y gestiona campañas, tareas, metas, métricas, marcas, competidores, consultas GEO y ejecuta agentes de IA (no accede a la bitácora de `/auditoria`). |
+| **Cliente** | `cliente.demo@orbita.example` | Consulta campañas, historial, Observatorio GEO y Mapa de Ecos en modo **solo lectura**, y puede hacer preguntas en el Chat de marketing (`/chat`) sin modificar datos ni ejecutar agentes operativos. |
+| **Auditor** | `auditor.demo@orbita.example` | Acceso de **solo lectura** a toda la organización y acceso dedicado a `/auditoria` para verificar trazabilidad de eventos de seguridad y ejecuciones de IA (bloqueado con `403` ante cualquier escritura). |
 
-## Entregables disponibles
+---
 
-- [Anteproyecto — Primer Avance Teórico (PDF)](entregables/avance_1_teorico/Anteproyecto_Orbita_Avance_1.pdf)
-- [Anteproyecto — Primer Avance Teórico (DOCX)](entregables/avance_1_teorico/Anteproyecto_Orbita_Avance_1.docx)
-- [Estado y Pendientes del Primer Avance (Markdown)](entregables/avance_1_teorico/Estado_y_Pendientes_Avance_1.md)
+## URLs públicas de producción *(pendientes de despliegue)*
 
-## Autoría académica
-
-- **Proyecto:** Órbita
-- **Estudiante:** Hellen Quesada Rojas
-- **Profesor:** Barry Vega
-- **Programa:** Desarrollo Web Full Stack — FWD Costa Rica
+| Servicio | Plataforma | URL |
+| :--- | :--- | :--- |
+| **Frontend (SPA)** | Vercel | *(Por completar tras despliegue)* |
+| **Backend (API REST)** | Render | *(Por completar tras despliegue)* |
+| **Automatizaciones** | n8n Cloud | *(Por completar tras despliegue)* |

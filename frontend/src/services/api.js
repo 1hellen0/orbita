@@ -1,0 +1,149 @@
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace(/\/+$/, '');
+const TOKEN_KEY = 'orbita_token';
+const USER_KEY = 'orbita_user';
+
+let onUnauthorizedCallback = null;
+
+export function setOnUnauthorized(cb) {
+  onUnauthorizedCallback = cb;
+}
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function clearSessionStorage() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+export async function apiRequest(
+  path,
+  { method = 'GET', body, token, headers = {}, skipUnauthorizedHandler = false } = {}
+) {
+  const authToken = token !== undefined ? token : getStoredToken();
+  const reqHeaders = {
+    'Content-Type': 'application/json',
+    ...headers,
+  };
+
+  if (authToken) {
+    reqHeaders.Authorization = `Bearer ${authToken}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: reqHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (_networkErr) {
+    const err = new Error(
+      'No se pudo conectar con el servidor de Órbita. Verifica que el backend esté activo.'
+    );
+    err.status = 0;
+    err.isNetworkError = true;
+    throw err;
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (_err) {
+    data = null;
+  }
+
+  if (response.status === 401 && authToken && !skipUnauthorizedHandler) {
+    clearSessionStorage();
+    if (typeof onUnauthorizedCallback === 'function') {
+      onUnauthorizedCallback();
+    }
+  }
+
+  if (!response.ok) {
+    const err = new Error(data?.error || `Error HTTP ${response.status}`);
+    err.status = response.status;
+    err.details = data?.details || null;
+    throw err;
+  }
+
+  return data;
+}
+
+export const api = {
+  get: (path, opts) => apiRequest(path, { ...opts, method: 'GET' }),
+  post: (path, body, opts) => apiRequest(path, { ...opts, method: 'POST', body }),
+  patch: (path, body, opts) => apiRequest(path, { ...opts, method: 'PATCH', body }),
+  delete: (path, opts) => apiRequest(path, { ...opts, method: 'DELETE' }),
+  getLegal: () => apiRequest('/governance/legal', { method: 'GET', token: null }),
+  requestDeletion: ({ password, motivo }) =>
+    apiRequest('/governance/deletion-requests', {
+      method: 'POST',
+      body: { password, motivo },
+      skipUnauthorizedHandler: true,
+    }),
+};
+
+export const campaignsApi = {
+  list: () => api.get('/campaigns'),
+  getById: (id) => api.get(`/campaigns/${id}`),
+  create: (payload) => api.post('/campaigns', payload),
+  update: (id, payload) => api.patch(`/campaigns/${id}`, payload),
+  listTasks: (id) => api.get(`/campaigns/${id}/tasks`),
+  createTask: (id, payload) => api.post(`/campaigns/${id}/tasks`, payload),
+  updateTask: (id, taskId, payload) => api.patch(`/campaigns/${id}/tasks/${taskId}`, payload),
+  listGoals: (id) => api.get(`/campaigns/${id}/goals`),
+  createGoal: (id, payload) => api.post(`/campaigns/${id}/goals`, payload),
+  listMetrics: (id) => api.get(`/campaigns/${id}/metrics`),
+  createMetric: (id, payload) => api.post(`/campaigns/${id}/metrics`, payload),
+  listAlerts: (id) => api.get(`/campaigns/${id}/alerts`),
+  updateAlertStatus: (alertId, estado) => api.patch(`/alerts/${alertId}/status`, { estado }),
+};
+
+export const brandsApi = {
+  list: () => api.get('/brands'),
+  create: (payload) => api.post('/brands', payload),
+};
+
+export const competitorsApi = {
+  list: () => api.get('/competitors'),
+  create: (payload) => api.post('/competitors', payload),
+};
+
+export const geoApi = {
+  listQueries: () => api.get('/geo/queries'),
+  createQuery: (payload) => api.post('/geo/queries', payload),
+  listExecutions: () => api.get('/geo/executions'),
+  createExecution: (payload) => api.post('/geo/executions', payload),
+  getEchoMap: () => api.get('/geo/echo-map'),
+};
+
+export const agentsApi = {
+  list: () => api.get('/agents'),
+  listExecutions: () => api.get('/agents/executions'),
+  runAgent: (slug, payload) => api.post(`/agents/${slug}`, payload),
+};
+
+export const conversationsApi = {
+  list: () => api.get('/conversations'),
+  create: (payload) => api.post('/conversations', payload),
+  listMessages: (id) => api.get(`/conversations/${id}/messages`),
+  sendMessage: (id, payload) => api.post(`/conversations/${id}/messages`, payload),
+};
+
+export const reportsApi = {
+  list: () => api.get('/reports'),
+  create: (payload) => api.post('/reports', payload),
+};
+
+export const governanceApi = {
+  getLegal: () => api.getLegal(),
+  requestDeletion: (payload) => api.requestDeletion(payload),
+  getAuditLogs: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return api.get(`/governance/audit-logs${query ? `?${query}` : ''}`);
+  },
+};
+
+export { TOKEN_KEY, USER_KEY };

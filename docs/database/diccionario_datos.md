@@ -2,7 +2,7 @@
 
 - **Única fuente de diseño:** `database/diagram/orbita.dbml`
 - **Estado del modelo (4 de diciembre de 2026):** Diseñado en DBML y **aplicado y validado en el entorno de desarrollo `orbita dev`** (proyecto principal de producción no modificado). Las 152 columnas coinciden con el DBML en nombre, tipo, nulabilidad y valor predeterminado; claves primarias, claves foráneas, índices únicos y `chk_informes_fuente_por_tipo` están presentes y validados. En `orbita dev`, la Data API de Supabase está desactivada, RLS está deshabilitado sin políticas en las 18 tablas, los privilegios actuales y predeterminados de tabla para `anon` y `authenticated` fueron revocados (cero permisos) y `service_role` se mantiene como credencial privilegiada exclusivamente del lado servidor. La aplicación, el backend Express, el frontend, la autenticación propia (`bcrypt`/JWT) y las pruebas siguen pendientes.
-- **Resumen del esquema:** 7 enums, 18 tablas y 39 relaciones (`Ref:`).
+- **Resumen del esquema:** 12 enums, 26 tablas y 59 relaciones (`Ref:`). *(v1 —18 tablas— aplicada en `orbita dev` el 04/12/2026; v2 —8 tablas nuevas, 5 enums nuevos, `campanas.marca_id`, índices, triggers y `ON DELETE SET NULL`— preparada en `supabase/migrations/20261205000000_campaign_geo_governance_v2.sql`, pendiente de aplicar.)*
 - **Convenciones:**
   - **Nulable:** `NO` cuando el campo tiene `[not null]` o `[pk]`; `SÍ` cuando no lo declara.
   - **Acciones `ON DELETE` / `ON UPDATE`:** no especificadas en el DBML (*por confirmar*).
@@ -14,13 +14,18 @@
 
 | Enum | Valores permitidos | Uso en tablas | Propósito deducible del esquema |
 | :--- | :--- | :--- | :--- |
-| `rol_organizacion` | `administrador`, `analista` | `miembros_organizacion.rol` | Clasifica el rol de un usuario dentro de una organización. Permisos detallados: por confirmar. |
+| `rol_organizacion` | `administrador`, `analista`, `cliente`, `auditor` | `miembros_organizacion.rol` | Clasifica el rol de un usuario dentro de una organización (`cliente` y `auditor` agregados en v2). |
 | `estado_campana` | `borrador`, `planificacion`, `activa`, `pausada`, `completada`, `cancelada` | `campanas.estado` | Indica el estado del ciclo de vida de una campaña. Transiciones permitidas: por confirmar. |
 | `frecuencia_busqueda` | `bajo_demanda`, `diaria`, `semanal`, `mensual` | `busquedas_competencia.frecuencia` | Define la periodicidad de una búsqueda de competencia. |
 | `estado_busqueda` | `pendiente`, `en_proceso`, `completada`, `error`, `pausada` | `busquedas_competencia.estado` | Indica el estado de ejecución de una búsqueda de competencia. |
 | `rol_mensaje` | `usuario`, `asistente` | `mensajes_chat.rol` | Distingue si un mensaje de chat proviene del usuario o del asistente. |
 | `estado_alerta` | `pendiente`, `vista`, `resuelta` | `alertas.estado` | Indica el estado de atención de una alerta. |
 | `tipo_informe` | `campana`, `competencia`, `analisis_chat` | `informes.tipo` | Clasifica el tipo de informe generado. |
+| `prominencia_mencion` | `recomendada`, `comparada`, `secundaria`, `ausente` | `menciones_geo.prominencia` | Clasifica la prominencia de una marca o competidor en una respuesta GEO (v2). |
+| `tono_mencion` | `positivo`, `neutral`, `negativo`, `mixto` | `menciones_geo.tono` | Clasifica el tono detectado en una mención GEO (v2). |
+| `estado_ejecucion_ia` | `pendiente`, `completada`, `error`, `timeout` | `ejecuciones_ia.estado` | Indica el estado de ejecución de una llamada a proveedor/agente de IA (v2). |
+| `tipo_solicitud_datos` | `acceso`, `rectificacion`, `eliminacion`, `anonimizacion` | `solicitudes_eliminacion.tipo` | Clasifica el tipo de solicitud sobre datos personales (Ley N.° 8968, v2). |
+| `estado_solicitud_datos` | `pendiente`, `en_revision`, `completada`, `rechazada` | `solicitudes_eliminacion.estado` | Indica el estado de atención de una solicitud de datos personales (v2). |
 
 ---
 
@@ -84,6 +89,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la campaña. |
 | `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id` | Organización propietaria de la campaña. |
+| `marca_id` | `uuid` | SÍ | — | FK compuesta → `marcas.(organizacion_id, id)` (opcional) | Marca propia asociada a la campaña dentro de la misma organización (v2). |
 | `creada_por` | `uuid` | NO | — | FK → `usuarios.id` | Usuario que creó la campaña. |
 | `nombre` | `varchar(180)` | NO | — | — | Nombre de la campaña. |
 | `descripcion` | `text` | SÍ | — | — | Descripción general de la campaña. |
@@ -366,6 +372,160 @@
 
 ---
 
+### 2.19 `marcas` *(v2)*
+**Propósito:** Almacena las marcas propias gestionadas dentro de una organización.
+**Clave primaria:** `id`
+**Índices adicionales:** Índice único compuesto `(organizacion_id, id)` (`uq_marcas_org_id`).
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la marca. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id`, UNIQUE (compuesto) | Organización propietaria. |
+| `nombre` | `varchar(180)` | NO | — | — | Nombre de la marca. |
+| `dominio` | `varchar(500)` | SÍ | — | — | Dominio web principal de la marca. |
+| `sector` | `varchar(100)` | SÍ | — | — | Sector o industria de la marca. |
+| `activo` | `boolean` | NO | `true` | — | Indica si la marca está activa. |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de creación del registro. |
+
+---
+
+### 2.20 `metas_campana` *(v2)*
+**Propósito:** Define metas numéricas de KPI y umbrales de desviación separados de las métricas observadas.
+**Clave primaria:** `id`
+**Índices adicionales:** Ninguno adicional a la PK.
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la meta. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id`, FK compuesta → `campanas.(organizacion_id, id)` | Organización propietaria. |
+| `campana_id` | `uuid` | NO | — | FK compuesta → `campanas.(organizacion_id, id)` | Campaña a la que pertenece la meta. |
+| `nombre_metrica` | `varchar(100)` | NO | — | — | Nombre del KPI objetivo (coherente con `metricas_campana.nombre_metrica`). |
+| `valor_objetivo` | `numeric(16,4)` | NO | — | — | Valor meta esperado para el KPI. |
+| `umbral_desviacion_pct` | `numeric(5,2)` | SÍ | — | — | Porcentaje de desviación permitido antes de disparar alerta. |
+| `unidad` | `varchar(40)` | SÍ | — | — | Unidad de medida del objetivo. |
+| `periodo_inicio` | `date` | SÍ | — | — | Inicio del periodo de evaluación. |
+| `periodo_fin` | `date` | SÍ | — | — | Fin del periodo de evaluación. |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de creación del registro. |
+
+---
+
+### 2.21 `consultas_geo` *(v2)*
+**Propósito:** Biblioteca de consultas/prompts aprobados para el Observatorio GEO.
+**Clave primaria:** `id`
+**Índices adicionales:** Índice único compuesto `(organizacion_id, id)` (`uq_consultas_geo_org_id`).
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la consulta GEO. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id`, UNIQUE (compuesto) | Organización propietaria. |
+| `marca_id` | `uuid` | SÍ | — | FK compuesta → `marcas.(organizacion_id, id)` (opcional) | Marca asociada a la consulta, si aplica. |
+| `creada_por` | `uuid` | SÍ | — | FK → `usuarios.id` (`ON DELETE SET NULL`) | Usuario que creó la consulta. |
+| `texto` | `text` | NO | — | — | Texto del prompt o consulta GEO. |
+| `etiquetas` | `jsonb` | SÍ | — | — | Etiquetas de clasificación en formato JSON. |
+| `frecuencia` | `frecuencia_busqueda` | NO | `'bajo_demanda'` | — | Periodicidad de ejecución. |
+| `activa` | `boolean` | NO | `true` | — | Indica si la consulta está activa. |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de creación del registro. |
+
+---
+
+### 2.22 `ejecuciones_ia` *(v2)*
+**Propósito:** Registra cada ejecución de agentes y llamadas a proveedores de IA con parámetros, estado, errores saneados y métricas de consumo.
+**Clave primaria:** `id`
+**Índices adicionales:** Índice único compuesto `(organizacion_id, id)` (`uq_ejecuciones_ia_org_id`) e índice `idx_ejecuciones_ia_org_agente_creada (organizacion_id, agente, creada_en)`.
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la ejecución. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id`, UNIQUE (compuesto) | Organización propietaria. |
+| `usuario_id` | `uuid` | SÍ | — | FK → `usuarios.id` (`ON DELETE SET NULL`) | Usuario que disparó la ejecución, si aplica. |
+| `agente` | `varchar(80)` | NO | — | — | Identificador o nombre del agente ejecutado. |
+| `proveedor` | `varchar(80)` | NO | — | — | Proveedor de IA consultado. |
+| `modelo` | `varchar(120)` | NO | — | — | Nombre del modelo utilizado. |
+| `parametros_json` | `jsonb` | SÍ | — | — | Parámetros de inferencia saneados (sin secretos). |
+| `estado` | `estado_ejecucion_ia` | NO | `'pendiente'` | — | Estado final de la ejecución. |
+| `error_saneado` | `text` | SÍ | — | — | Mensaje de error saneado en caso de fallo/timeout. |
+| `tokens_entrada` | `int` | SÍ | — | — | Tokens de entrada reportados por el proveedor. |
+| `tokens_salida` | `int` | SÍ | — | — | Tokens de salida reportados por el proveedor. |
+| `latencia_ms` | `int` | SÍ | — | — | Tiempo de respuesta en milisegundos. |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de registro de la ejecución. |
+
+---
+
+### 2.23 `respuestas_geo` *(v2)*
+**Propósito:** Conserva la respuesta original cruda del modelo ante una consulta GEO, separada de las interpretaciones posteriores.
+**Clave primaria:** `id`
+**Índices adicionales:** Índice único compuesto `(organizacion_id, id)` (`uq_respuestas_geo_org_id`) e índice `idx_respuestas_geo_consulta_creada (consulta_id, creada_en)`.
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la respuesta. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id`, UNIQUE (compuesto) | Organización propietaria. |
+| `consulta_id` | `uuid` | NO | — | FK compuesta → `consultas_geo.(organizacion_id, id)` | Consulta GEO ejecutada. |
+| `ejecucion_id` | `uuid` | NO | — | FK compuesta → `ejecuciones_ia.(organizacion_id, id)` | Ejecución de IA que produjo la respuesta. |
+| `respuesta_cruda` | `text` | NO | — | — | Texto original devuelto por el proveedor de IA. |
+| `metadatos_modelo` | `jsonb` | SÍ | — | — | Metadatos adicionales devueltos por el proveedor. |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de captura de la respuesta. |
+
+---
+
+### 2.24 `menciones_geo` *(v2)*
+**Propósito:** Almacena menciones estructuradas de marcas propias o competidores extraídas de una respuesta GEO (soporte del Mapa de Ecos).
+**Clave primaria:** `id`
+**Índices adicionales:** Ninguno adicional a la PK.
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la mención. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id` | Organización propietaria. |
+| `respuesta_id` | `uuid` | NO | — | FK compuesta → `respuestas_geo.(organizacion_id, id)` | Respuesta GEO analizada. |
+| `es_marca_propia` | `boolean` | NO | `false` | — | Indica si la mención corresponde a una marca propia o a un competidor. |
+| `marca_id` | `uuid` | SÍ | — | FK compuesta → `marcas.(organizacion_id, id)` (opcional) | Marca propia mencionada, si aplica. |
+| `competidor_id` | `uuid` | SÍ | — | FK compuesta → `competidores.(organizacion_id, id)` (opcional) | Competidor mencionado, si aplica. |
+| `prominencia` | `prominencia_mencion` | NO | — | — | Nivel de prominencia de la mención. |
+| `tono` | `tono_mencion` | NO | — | — | Tono detectado en la mención. |
+| `fragmento_evidencia` | `text` | SÍ | — | — | Fragmento textual de `respuesta_cruda` que respalda la mención. |
+| `confianza` | `numeric(4,3)` | SÍ | — | — | Nivel de confianza estimado (rango 0.000 a 1.000). |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de extracción. |
+
+---
+
+### 2.25 `fuentes_citadas_geo` *(v2)*
+**Propósito:** Registra las URLs y fuentes citadas en una respuesta GEO, o marca explícitamente la ausencia de fuentes (`sin_fuente = true`).
+**Clave primaria:** `id`
+**Índices adicionales:** Ninguno adicional a la PK.
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la fuente citada. |
+| `organizacion_id` | `uuid` | NO | — | FK → `organizaciones.id` | Organización propietaria. |
+| `respuesta_id` | `uuid` | NO | — | FK compuesta → `respuestas_geo.(organizacion_id, id)` | Respuesta GEO en la que apareció la cita. |
+| `url_fuente` | `varchar(1000)` | SÍ | — | — | URL citada por el modelo (nula si `sin_fuente = true`). |
+| `dominio` | `varchar(255)` | SÍ | — | — | Dominio extraído de la URL. |
+| `titulo` | `varchar(250)` | SÍ | — | — | Título o etiqueta de la fuente citada. |
+| `sin_fuente` | `boolean` | NO | `false` | — | Marca explícita cuando la respuesta no citó fuentes. |
+| `creada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de registro. |
+
+---
+
+### 2.26 `solicitudes_eliminacion` *(v2)*
+**Propósito:** Registra solicitudes de acceso, rectificación, eliminación o anonimización de datos personales (Ley N.° 8968).
+**Clave primaria:** `id`
+**Índices adicionales:** Ninguno adicional a la PK.
+
+| Campo | Tipo | Nulable | Predeterminado | Clave / Restricción | Descripción / Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `uuid` | NO | `gen_random_uuid()` | PK | Identificador único de la solicitud. |
+| `usuario_id` | `uuid` | NO | — | FK → `usuarios.id` | Usuario titular que presenta la solicitud. |
+| `organizacion_id` | `uuid` | SÍ | — | FK → `organizaciones.id` (opcional) | Organización relacionada, si aplica. |
+| `tipo` | `tipo_solicitud_datos` | NO | — | — | Tipo de derecho ejercido (`acceso`, `rectificacion`, `eliminacion`, `anonimizacion`). |
+| `estado` | `estado_solicitud_datos` | NO | `'pendiente'` | — | Estado del trámite. |
+| `motivo` | `text` | SÍ | — | — | Motivo o detalle indicado por el usuario. |
+| `solicitada_en` | `timestamptz` | NO | `now()` | — | Fecha y hora de solicitud. |
+| `procesada_en` | `timestamptz` | SÍ | — | — | Fecha y hora de resolución. |
+| `observacion` | `text` | SÍ | — | — | Notas internas de resolución. |
+
+---
+
 ## 3. Relaciones del modelo (`Ref:`)
 
 Todas las relaciones definidas en el DBML son de cardinalidad **muchos a uno (N:1)** desde la tabla hija hacia la tabla padre (la relación N:M entre `busquedas_competencia` y `competidores` se resuelve mediante la tabla puente `competidores_busqueda`). Las relaciones cuya columna FK es nulable se indican como **opcionales**.
@@ -410,7 +570,55 @@ Todas las relaciones definidas en el DBML son de cardinalidad **muchos a uno (N:
 | 36 | `aceptaciones_documentos.usuario_id` | `usuarios.id` | N:1 | Obligatoria (`not null`) |
 | 37 | `aceptaciones_documentos.organizacion_id` | `organizaciones.id` | N:1 | Opcional (nullable) |
 | 38 | `eventos_auditoria.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
-| 39 | `eventos_auditoria.usuario_id` | `usuarios.id` | N:1 | Opcional (nullable) |
+| 39 | `eventos_auditoria.usuario_id` | `usuarios.id` | N:1 | Opcional (nullable, `ON DELETE SET NULL`) |
+| 40 | `solicitudes_eliminacion.usuario_id` | `usuarios.id` | N:1 | Obligatoria (`not null`) |
+| 41 | `solicitudes_eliminacion.organizacion_id` | `organizaciones.id` | N:1 | Opcional (nullable) |
+| 42 | `marcas.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 43 | `campanas.(organizacion_id, marca_id)` | `marcas.(organizacion_id, id)` | N:1 (compuesta) | Opcional (`marca_id` nullable) |
+| 44 | `metas_campana.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 45 | `metas_campana.(organizacion_id, campana_id)` | `campanas.(organizacion_id, id)` | N:1 (compuesta) | Obligatoria (`not null`) |
+| 46 | `consultas_geo.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 47 | `consultas_geo.(organizacion_id, marca_id)` | `marcas.(organizacion_id, id)` | N:1 (compuesta) | Opcional (`marca_id` nullable) |
+| 48 | `consultas_geo.creada_por` | `usuarios.id` | N:1 | Opcional (nullable, `ON DELETE SET NULL`) |
+| 49 | `ejecuciones_ia.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 50 | `ejecuciones_ia.usuario_id` | `usuarios.id` | N:1 | Opcional (nullable, `ON DELETE SET NULL`) |
+| 51 | `respuestas_geo.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 52 | `respuestas_geo.(organizacion_id, consulta_id)` | `consultas_geo.(organizacion_id, id)` | N:1 (compuesta) | Obligatoria (`not null`) |
+| 53 | `respuestas_geo.(organizacion_id, ejecucion_id)` | `ejecuciones_ia.(organizacion_id, id)` | N:1 (compuesta) | Obligatoria (`not null`) |
+| 54 | `menciones_geo.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 55 | `menciones_geo.(organizacion_id, respuesta_id)` | `respuestas_geo.(organizacion_id, id)` | N:1 (compuesta) | Obligatoria (`not null`) |
+| 56 | `menciones_geo.(organizacion_id, marca_id)` | `marcas.(organizacion_id, id)` | N:1 (compuesta) | Opcional (`marca_id` nullable) |
+| 57 | `menciones_geo.(organizacion_id, competidor_id)` | `competidores.(organizacion_id, id)` | N:1 (compuesta) | Opcional (`competidor_id` nullable) |
+| 58 | `fuentes_citadas_geo.organizacion_id` | `organizaciones.id` | N:1 | Obligatoria (`not null`) |
+| 59 | `fuentes_citadas_geo.(organizacion_id, respuesta_id)` | `respuestas_geo.(organizacion_id, id)` | N:1 (compuesta) | Obligatoria (`not null`) |
+
+---
+
+## 4. Índices de consulta, triggers y reglas `ON DELETE` (migración v2)
+
+### Índices de rendimiento
+- `idx_campanas_org_estado` sobre `campanas(organizacion_id, estado)`
+- `idx_metricas_campana_campana_observada` sobre `metricas_campana(campana_id, observada_en)`
+- `idx_alertas_org_estado` sobre `alertas(organizacion_id, estado)`
+- `idx_mensajes_chat_conv_creado` sobre `mensajes_chat(conversacion_id, creado_en)`
+- `idx_ejecuciones_ia_org_agente_creada` sobre `ejecuciones_ia(organizacion_id, agente, creada_en)`
+- `idx_respuestas_geo_consulta_creada` sobre `respuestas_geo(consulta_id, creada_en)`
+
+### Triggers de timestamps
+- Función `actualizar_timestamp_modificacion()` ejecutada `BEFORE UPDATE` mediante:
+  - `trg_usuarios_actualizado_en` → actualiza `usuarios.actualizado_en`
+  - `trg_campanas_actualizada_en` → actualiza `campanas.actualizada_en`
+  - `trg_conversaciones_actualizada_en` → actualiza `conversaciones.actualizada_en`
+
+### Reglas `ON DELETE SET NULL` para anonimización/baja sin bloqueos
+Configuradas en las 7 claves foráneas opcionales hacia `usuarios(id)`:
+- `tareas_campana.asignada_a`
+- `analisis_campana.creado_por`
+- `busquedas_competencia.solicitada_por`
+- `alertas.asignada_a`
+- `eventos_auditoria.usuario_id`
+- `consultas_geo.creada_por`
+- `ejecuciones_ia.usuario_id`
 
 ### Aislamiento entre organizaciones (`organizacion_id`)
 Todas las tablas operativas (incluida `competidores_busqueda`, excepto `usuarios`) contienen `organizacion_id` referenciando a `organizaciones.id`. Las tablas padre (`campanas`, `competidores`, `busquedas_competencia` y `conversaciones`) definen índices únicos compuestos `(organizacion_id, id)` y las tablas hijas usan referencias compuestas `(organizacion_id, <fk>)` para impedir a nivel relacional que un registro se vincule con otro de una organización distinta.

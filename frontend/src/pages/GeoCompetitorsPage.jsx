@@ -1,0 +1,1014 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Plus,
+  Radar,
+  Sparkles,
+  Lock,
+  ExternalLink,
+  Play,
+  Layers,
+  X,
+} from 'lucide-react';
+import AppLayout from '../components/AppLayout';
+import { useAuth } from '../context/AuthContext';
+import { brandsApi, competitorsApi, geoApi, agentsApi } from '../services/api';
+
+function formatDate(dateStr) {
+  if (!dateStr) return 'Sin fecha';
+  try {
+    return new Date(dateStr).toLocaleDateString('es-CR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch (_e) {
+    return dateStr;
+  }
+}
+
+function EchoMapSvg({ echoMap, activeBrandName, selectedNodeId, onSelectNode }) {
+  const nodes = echoMap?.nodes || [];
+  const edges = echoMap?.edges || [];
+
+  const positioned = useMemo(() => {
+    const cx = 320;
+    const cy = 200;
+    const ringRadius = {
+      consulta: 74,
+      respuesta: 120,
+      mencion: 156,
+      marca: 156,
+      competidor: 156,
+      fuente: 184,
+    };
+
+    const groups = {};
+    nodes.forEach((n) => {
+      const t = n.tipo || n.type || 'consulta';
+      if (!groups[t]) groups[t] = [];
+      groups[t].push(n);
+    });
+
+    const coords = {};
+    Object.entries(groups).forEach(([tipo, list]) => {
+      const r = ringRadius[tipo] || 135;
+      list.forEach((node, idx) => {
+        const angle = (idx / Math.max(list.length, 1)) * Math.PI * 2 - Math.PI / 2;
+        coords[node.id] = {
+          ...node,
+          x: Math.round(cx + r * Math.cos(angle)),
+          y: Math.round(cy + r * Math.sin(angle)),
+        };
+      });
+    });
+
+    return coords;
+  }, [nodes]);
+
+  if (nodes.length === 0) {
+    return (
+      <div className="echo-empty-dark">
+        <p>
+          Aún no hay nodos ni relaciones en el Mapa de Ecos. Crea una consulta GEO y ejecuta el
+          Observador GEO (Agente 4) para construir la constelación narrativa con evidencia.
+        </p>
+      </div>
+    );
+  }
+
+  const getNodeColor = (tipo) => {
+    if (tipo === 'consulta' || tipo === 'marca') return '#F5F0E6';
+    if (tipo === 'respuesta' || tipo === 'mencion' || tipo === 'competidor') return '#CD9BFF';
+    return '#151519';
+  };
+
+  return (
+    <div className="echo-svg-dark-wrap">
+      <svg
+        viewBox="0 0 640 400"
+        className="echo-svg"
+        role="img"
+        aria-label="Mapa de Ecos orbital interactivo"
+      >
+        <circle cx="320" cy="200" r="74" fill="none" stroke="rgba(245,240,230,0.2)" strokeDasharray="4 4" />
+        <circle cx="320" cy="200" r="120" fill="none" stroke="rgba(245,240,230,0.18)" strokeDasharray="4 4" />
+        <circle cx="320" cy="200" r="156" fill="none" stroke="rgba(245,240,230,0.16)" strokeDasharray="4 4" />
+        <circle cx="320" cy="200" r="184" fill="none" stroke="rgba(245,240,230,0.12)" strokeDasharray="2 4" />
+
+        {/* Nodo central de la marca activa */}
+        <circle cx="320" cy="200" r="24" fill="#06392C" stroke="#E6FF3A" strokeWidth="2.5" />
+        <text
+          x="320"
+          y="204"
+          textAnchor="middle"
+          fontSize="9"
+          fontFamily="Red Hat Mono, monospace"
+          fill="#E6FF3A"
+          fontWeight="600"
+        >
+          {(activeBrandName || 'ÓRBITA').slice(0, 10)}
+        </text>
+
+        {edges.map((edge, idx) => {
+          const from = positioned[edge.source || edge.from];
+          const to = positioned[edge.target || edge.to];
+          if (!from || !to) return null;
+          return (
+            <line
+              key={edge.id || idx}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              stroke="#CD9BFF"
+              strokeOpacity="0.45"
+              strokeWidth="1.5"
+            />
+          );
+        })}
+
+        {Object.values(positioned).map((node) => {
+          const tipo = node.tipo || node.type || 'consulta';
+          const isSelected = selectedNodeId === node.id;
+          const fill = getNodeColor(tipo);
+          return (
+            <g
+              key={node.id}
+              onClick={() => onSelectNode(node)}
+              style={{ cursor: 'pointer' }}
+            >
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r={isSelected ? 13 : 9.5}
+                fill={fill}
+                stroke={isSelected ? '#E6FF3A' : '#F5F0E6'}
+                strokeWidth={isSelected ? 3 : 1.4}
+              />
+              <text
+                x={node.x}
+                y={node.y + 21}
+                textAnchor="middle"
+                fontSize="9.5"
+                fontFamily="Red Hat Mono, monospace"
+                fill="#F5F0E6"
+              >
+                {(node.label || node.etiqueta || tipo).slice(0, 14)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+export default function GeoCompetitorsPage() {
+  const { user } = useAuth();
+  const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
+  const orgName = user?.organizacion_nombre || 'Mi organización';
+
+  const queryInputRef = useRef(null);
+  const echoSectionRef = useRef(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [brands, setBrands] = useState([]);
+  const [competitors, setCompetitors] = useState([]);
+  const [queries, setQueries] = useState([]);
+  const [executions, setExecutions] = useState([]);
+  const [echoMap, setEchoMap] = useState({ nodes: [], edges: [], summary: {} });
+
+  const [showQueryDrawer, setShowQueryDrawer] = useState(false);
+  const [selectedNode, setSelectedNode] = useState(null);
+  const [echoFilter, setEchoFilter] = useState('todos'); // 'todos' | 'solido' | 'sin_eco'
+
+  // Forms
+  const [newBrand, setNewBrand] = useState('');
+  const [newCompetitor, setNewCompetitor] = useState('');
+  const [newQueryText, setNewQueryText] = useState('');
+  const [newQueryFreq, setNewQueryFreq] = useState('semanal');
+  const [intelPrompt, setIntelPrompt] = useState('');
+  const [intelResult, setIntelResult] = useState(null);
+  const [busyAction, setBusyAction] = useState('');
+
+  const loadAll = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [bRes, cRes, qRes, eRes, mapRes] = await Promise.allSettled([
+        brandsApi.list(),
+        competitorsApi.list(),
+        geoApi.listQueries(),
+        geoApi.listExecutions(),
+        geoApi.getEchoMap(),
+      ]);
+
+      setBrands(
+        bRes.status === 'fulfilled'
+          ? Array.isArray(bRes.value)
+            ? bRes.value
+            : bRes.value?.marcas || bRes.value?.items || []
+          : []
+      );
+      setCompetitors(
+        cRes.status === 'fulfilled'
+          ? Array.isArray(cRes.value)
+            ? cRes.value
+            : cRes.value?.competidores || cRes.value?.items || []
+          : []
+      );
+      setQueries(
+        qRes.status === 'fulfilled'
+          ? Array.isArray(qRes.value)
+            ? qRes.value
+            : qRes.value?.consultas || qRes.value?.items || []
+          : []
+      );
+      setExecutions(
+        eRes.status === 'fulfilled'
+          ? Array.isArray(eRes.value)
+            ? eRes.value
+            : eRes.value?.ejecuciones || eRes.value?.items || []
+          : []
+      );
+      if (mapRes.status === 'fulfilled' && mapRes.value) {
+        setEchoMap(mapRes.value);
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo cargar el Observatorio GEO.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  // Build observed answers combining queries and executions
+  const observedItems = useMemo(() => {
+    const brandNames = brands.map((b) => (b.nombre || '').toLowerCase()).filter(Boolean);
+
+    return queries.map((q) => {
+      const relatedExec = executions.find(
+        (ex) => ex.consulta_id === q.id || ex.texto_consulta === q.texto_consulta
+      );
+      const responseText = relatedExec?.respuesta_texto || relatedExec?.respuesta || '';
+      const lowerResp = responseText.toLowerCase();
+      const hasBrandMention =
+        Boolean(relatedExec?.mencion_marca) ||
+        (brandNames.length > 0 && brandNames.some((bn) => lowerResp.includes(bn)));
+      const sources = relatedExec?.fuentes || relatedExec?.urls || [];
+
+      return {
+        id: q.id,
+        consulta: q.texto_consulta || q.prompt || 'Consulta GEO',
+        frecuencia: q.frecuencia || 'bajo_demanda',
+        ejecucion: relatedExec || null,
+        responseId: relatedExec?.respuesta_id || relatedExec?.id || null,
+        responseText,
+        hasBrandMention,
+        sources: Array.isArray(sources) ? sources : [],
+        fecha: relatedExec?.ejecutado_en || relatedExec?.creado_en || q.creado_en,
+      };
+    });
+  }, [queries, executions, brands]);
+
+  const totalObserved = queries.length;
+  const citedCount = observedItems.filter((item) => item.hasBrandMention).length;
+  const gapItems = observedItems.filter((item) => !item.hasBrandMention);
+  const firstGap = gapItems[0] || null;
+  const activeBrandName = brands[0]?.nombre || orgName;
+
+  const filteredEchoCards = useMemo(() => {
+    if (echoFilter === 'solido') return observedItems.filter((i) => i.hasBrandMention);
+    if (echoFilter === 'sin_eco') return observedItems.filter((i) => !i.hasBrandMention);
+    return observedItems;
+  }, [observedItems, echoFilter]);
+
+  const latestAiConclusion =
+    intelResult ||
+    executions.find((ex) => ex.resumen || ex.interpretacion)?.resumen ||
+    executions.find((ex) => ex.resumen || ex.interpretacion)?.interpretacion ||
+    null;
+
+  const handleFocusNewQuery = () => {
+    setShowQueryDrawer(true);
+    setTimeout(() => {
+      queryInputRef.current?.focus();
+    }, 60);
+  };
+
+  const handleScrollToEchoMap = () => {
+    echoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleAddBrand = async (e) => {
+    e.preventDefault();
+    if (!canWrite || !newBrand.trim()) return;
+    setBusyAction('brand');
+    setError('');
+    setNotice('');
+    try {
+      await brandsApi.create({ nombre: newBrand.trim() });
+      setNewBrand('');
+      setNotice('Marca agregada correctamente.');
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo agregar la marca.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleAddCompetitor = async (e) => {
+    e.preventDefault();
+    if (!canWrite || !newCompetitor.trim()) return;
+    setBusyAction('competitor');
+    setError('');
+    setNotice('');
+    try {
+      await competitorsApi.create({ nombre: newCompetitor.trim() });
+      setNewCompetitor('');
+      setNotice('Competidor agregado correctamente.');
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo agregar el competidor.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleCreateQuery = async (e) => {
+    e.preventDefault();
+    if (!canWrite || !newQueryText.trim()) return;
+    setBusyAction('query');
+    setError('');
+    setNotice('');
+    try {
+      await geoApi.createQuery({
+        texto_consulta: newQueryText.trim(),
+        frecuencia: newQueryFreq,
+      });
+      setNewQueryText('');
+      setShowQueryDrawer(false);
+      setNotice('Consulta GEO registrada correctamente.');
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo crear la consulta GEO.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleRunCompetitiveIntel = async (e) => {
+    e.preventDefault();
+    if (!canWrite || !intelPrompt.trim()) return;
+    setBusyAction('intel');
+    setError('');
+    setNotice('');
+    try {
+      const res = await agentsApi.runAgent('competitive-intel', {
+        consulta: intelPrompt.trim(),
+      });
+      const out = res?.resultado || res;
+      setIntelResult(
+        out?.resumen || (typeof out === 'string' ? out : JSON.stringify(out, null, 2))
+      );
+      setNotice('Análisis de Inteligencia Competitiva (Agente 3) completado.');
+    } catch (err) {
+      setError(
+        err.message || 'No se pudo ejecutar Inteligencia Competitiva (verifica claves de IA/Tavily).'
+      );
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleRunGeoObserver = async (consultaId) => {
+    if (!canWrite) return;
+    setBusyAction(`geo-${consultaId}`);
+    setError('');
+    setNotice('');
+    try {
+      await agentsApi.runAgent('geo-observer', { consulta_id: consultaId });
+      setNotice('Observador GEO (Agente 4) ejecutado correctamente.');
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'Error al ejecutar Observador GEO (Agente 4).');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleRunMentionsEvidence = async (respuestaId) => {
+    if (!canWrite || !respuestaId) return;
+    setBusyAction(`mentions-${respuestaId}`);
+    setError('');
+    setNotice('');
+    try {
+      await agentsApi.runAgent('mentions-evidence', { respuesta_id: respuestaId });
+      setNotice('Menciones y Evidencia (Agente 5) ejecutado correctamente.');
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'Error al ejecutar Menciones y Evidencia (Agente 5).');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  return (
+    <AppLayout>
+      <div className="container dash-container">
+        {/* Cabecera editorial */}
+        <section className="dash-header">
+          <div>
+            <div className="eyebrow">{orgName} · VISIBILIDAD CON EVIDENCIA</div>
+            <h1 className="dash-title">Observatorio GEO</h1>
+            <p className="dash-subtitle">
+              Separamos de forma estricta las citas públicas observadas en respuestas reales de las
+              sugerencias generadas por la IA de Órbita.
+            </p>
+          </div>
+          <div className="dash-header-actions">
+            {!canWrite && (
+              <span className="readonly-badge">
+                <Lock size={14} /> Solo lectura ({user?.rol})
+              </span>
+            )}
+            {canWrite ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-pill"
+                onClick={handleFocusNewQuery}
+              >
+                <Plus size={16} /> Consultar nueva pregunta
+              </button>
+            ) : (
+              <Link to="/chat" className="btn btn-primary btn-pill">
+                Consultar en el chat <ArrowRight size={16} />
+              </Link>
+            )}
+          </div>
+        </section>
+
+        {error && (
+          <div className="form-alert form-alert-error" role="alert">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div className="form-alert form-alert-success" role="status">
+            {notice}
+          </div>
+        )}
+
+        {/* Drawer rápido para crear consulta GEO */}
+        {canWrite && showQueryDrawer && (
+          <form className="card camp-create-drawer" onSubmit={handleCreateQuery}>
+            <div className="history-detail-head" style={{ paddingBottom: 12, marginBottom: 14 }}>
+              <div className="card-step" style={{ marginBottom: 0 }}>
+                REGISTRAR NUEVA CONSULTA GEO
+              </div>
+              <button
+                type="button"
+                className="qr-modal-close"
+                aria-label="Cerrar formulario GEO"
+                onClick={() => setShowQueryDrawer(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="camp-create-row">
+              <input
+                ref={queryInputRef}
+                type="text"
+                required
+                className="form-input"
+                placeholder="Ej. Mejores opciones de hospedaje sostenible en Costa Rica"
+                value={newQueryText}
+                onChange={(e) => setNewQueryText(e.target.value)}
+              />
+              <select
+                className="form-input"
+                style={{ maxWidth: 180 }}
+                value={newQueryFreq}
+                onChange={(e) => setNewQueryFreq(e.target.value)}
+              >
+                <option value="bajo_demanda">Bajo demanda</option>
+                <option value="diaria">Diaria</option>
+                <option value="semanal">Semanal</option>
+                <option value="mensual">Mensual</option>
+              </select>
+              <button
+                type="submit"
+                className="btn btn-primary btn-pill"
+                disabled={busyAction === 'query'}
+              >
+                {busyAction === 'query' ? 'Guardando...' : 'Guardar consulta'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Resumen GEO en 3 bloques (4+4+4 desktop, 2 cols en móvil para las 2 primeras) */}
+        <section className="geo-summary-grid" aria-label="Resumen del Observatorio GEO">
+          <article className="geo-kpi-card geo-kpi-emerald">
+            <div className="card-step" style={{ color: '#E6FF3A' }}>
+              CONSULTAS OBSERVADAS
+            </div>
+            <div className="dash-kpi-number">{loading ? '—' : totalObserved}</div>
+            <p className="geo-kpi-caption">
+              Preguntas registradas para seguimiento de tu organización.
+            </p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-lilac">
+            <div className="card-step" style={{ color: '#151519' }}>
+              PRESENCIA EN CITAS PÚBLICAS
+            </div>
+            <div className="dash-kpi-number">
+              {loading ? '—' : `${citedCount} de ${totalObserved}`}
+            </div>
+            <p className="geo-kpi-caption">
+              Consultas donde tu marca aparece mencionada o citada.
+            </p>
+          </article>
+
+          <article className="geo-kpi-card geo-kpi-paper geo-kpi-gap">
+            <div className="card-step">BRECHA PRINCIPAL DETECTADA</div>
+            {loading ? (
+              <p className="card-text">Calculando brechas...</p>
+            ) : totalObserved === 0 ? (
+              <p className="card-text">
+                Aún no hay consultas GEO registradas para evaluar brechas de visibilidad.
+              </p>
+            ) : firstGap ? (
+              <>
+                <strong className="geo-gap-title">“{firstGap.consulta}”</strong>
+                <p className="card-text" style={{ fontSize: '0.84rem', marginTop: 4 }}>
+                  Sin mención directa detectada en la lectura más reciente.
+                </p>
+              </>
+            ) : (
+              <p className="card-text">
+                Todas las consultas observadas registran presencia de marca hasta el momento.
+              </p>
+            )}
+          </article>
+        </section>
+
+        {/* Sección principal en 2 columnas (7 cols izq + 5 cols der) */}
+        <section className="geo-main-split">
+          {/* Izquierda: Respuestas observadas en fuentes públicas */}
+          <div className="geo-observed-col">
+            <div className="eyebrow">EVIDENCIA OBSERVADA</div>
+            <h2 className="section-heading" style={{ fontSize: '1.65rem', marginBottom: 16 }}>
+              Respuestas observadas en fuentes públicas
+            </h2>
+
+            {loading ? (
+              <p className="hero-note">Cargando lecturas GEO...</p>
+            ) : observedItems.length === 0 ? (
+              <div className="card dash-empty">
+                <h3 className="card-title">Aún no hay consultas GEO observadas</h3>
+                <p className="card-text" style={{ marginBottom: 16 }}>
+                  Registra tu primera pregunta GEO para observar respuestas y fuentes citadas.
+                </p>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-pill"
+                    onClick={handleFocusNewQuery}
+                  >
+                    <Plus size={15} /> Registrar primera consulta
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="geo-observed-list">
+                {observedItems.map((item) => (
+                  <article key={item.id} className="geo-editorial-card">
+                    <div className="dash-camp-top">
+                      <span
+                        className={
+                          item.hasBrandMention
+                            ? 'status-pill status-pill-lilac'
+                            : 'status-pill status-pill-volt'
+                        }
+                      >
+                        {item.hasBrandMention ? 'Citado' : 'Sin mención directa'}
+                      </span>
+                      <span className="dash-camp-date">
+                        Última lectura: {formatDate(item.fecha)}
+                      </span>
+                    </div>
+
+                    <h3 className="geo-question-title">“{item.consulta}”</h3>
+
+                    {item.responseText && (
+                      <p className="card-text" style={{ fontSize: '0.88rem' }}>
+                        {item.responseText.slice(0, 220)}
+                        {item.responseText.length > 220 ? '…' : ''}
+                      </p>
+                    )}
+
+                    <div className="geo-sources-row">
+                      {item.sources.length > 0 ? (
+                        item.sources.map((src, idx) => (
+                          <a
+                            key={idx}
+                            href={typeof src === 'string' ? src : src.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="pill"
+                          >
+                            <ExternalLink size={12} style={{ marginRight: 4 }} />
+                            {typeof src === 'string' ? src : src.dominio || src.url}
+                          </a>
+                        ))
+                      ) : (
+                        <span className="pill">sin_fuente</span>
+                      )}
+                    </div>
+
+                    <div className="geo-card-footer">
+                      <div className="stitch-quick-links">
+                        <Link to="/chat" className="inline-link">
+                          Analizar en chat →
+                        </Link>
+                        <button
+                          type="button"
+                          className="login-forgot-link"
+                          onClick={handleScrollToEchoMap}
+                        >
+                          Ver en Mapa de Ecos →
+                        </button>
+                      </div>
+
+                      {canWrite && (
+                        <div className="dash-section-links">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-pill"
+                            style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                            disabled={busyAction === `geo-${item.id}`}
+                            onClick={() => handleRunGeoObserver(item.id)}
+                          >
+                            <Play size={12} />
+                            {busyAction === `geo-${item.id}` ? 'Observando...' : 'Agente 4'}
+                          </button>
+                          {item.responseId && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-pill"
+                              style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                              disabled={busyAction === `mentions-${item.responseId}`}
+                              onClick={() => handleRunMentionsEvidence(item.responseId)}
+                            >
+                              <Layers size={12} />
+                              {busyAction === `mentions-${item.responseId}` ? '...' : 'Agente 5'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Derecha: Aside destacado Conclusión de Órbita (IA) */}
+          <aside className="geo-ai-aside" aria-label="Conclusión de Órbita IA">
+            <div className="geo-ai-aside-head">
+              <span className="geo-ai-mono-label">
+                <Sparkles size={15} /> Conclusión de Órbita (IA)
+              </span>
+              <span className="geo-review-pill">Sujeta a revisión</span>
+            </div>
+
+            {latestAiConclusion ? (
+              <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
+                {latestAiConclusion}
+              </p>
+            ) : (
+              <p className="login-roles-text">
+                Aún no hay una conclusión generada por los agentes GEO o de competencia. Ejecuta el
+                Agente 4 (Observador GEO), Agente 5 (Menciones) o Agente 3 (Inteligencia
+                Competitiva) para obtener una síntesis trazable.
+              </p>
+            )}
+
+            <Link to="/campanas" className="btn btn-volt btn-pill" style={{ width: '100%' }}>
+              Vincular a Campañas →
+            </Link>
+          </aside>
+        </section>
+
+        {/* Controles de Marcas, Competidores y Agente 3 */}
+        <section className="dash-section" style={{ marginTop: 40 }}>
+          <div className="eyebrow">MARCAS, COMPETIDORES E INTELIGENCIA</div>
+          <h2 className="section-heading" style={{ fontSize: '1.55rem', marginBottom: 16 }}>
+            Entorno competitivo observado
+          </h2>
+
+          <div className="grid-3">
+            <div className="card" style={{ background: '#EFE9DC' }}>
+              <div className="card-step">Marcas propias ({brands.length})</div>
+              {brands.length === 0 ? (
+                <p className="card-text">Sin marcas registradas.</p>
+              ) : (
+                <div className="audience-pills">
+                  {brands.map((b) => (
+                    <span key={b.id} className="pill pill-dato">
+                      {b.nombre}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {canWrite && (
+                <form className="geo-inline-form" onSubmit={handleAddBrand}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Nueva marca..."
+                    value={newBrand}
+                    onChange={(e) => setNewBrand(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={busyAction === 'brand'}
+                  >
+                    <Plus size={15} />
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div className="card" style={{ background: '#EFE9DC' }}>
+              <div className="card-step">Competidores observados ({competitors.length})</div>
+              {competitors.length === 0 ? (
+                <p className="card-text">Sin competidores registrados.</p>
+              ) : (
+                <div className="audience-pills">
+                  {competitors.map((c) => (
+                    <span key={c.id} className="pill">
+                      {c.nombre}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {canWrite && (
+                <form className="geo-inline-form" onSubmit={handleAddCompetitor}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Nuevo competidor..."
+                    value={newCompetitor}
+                    onChange={(e) => setNewCompetitor(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={busyAction === 'competitor'}
+                  >
+                    <Plus size={15} />
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div className="card" style={{ background: '#EFE9DC' }}>
+              <div className="card-step">Agente 3 · Inteligencia Competitiva</div>
+              {canWrite ? (
+                <form style={{ display: 'grid', gap: 10 }} onSubmit={handleRunCompetitiveIntel}>
+                  <input
+                    type="text"
+                    required
+                    className="form-input"
+                    placeholder="Consulta sobre competidores..."
+                    value={intelPrompt}
+                    onChange={(e) => setIntelPrompt(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-lilac btn-pill"
+                    disabled={busyAction === 'intel'}
+                  >
+                    <Sparkles size={15} />
+                    {busyAction === 'intel' ? 'Analizando...' : 'Ejecutar Agente 3'}
+                  </button>
+                </form>
+              ) : (
+                <p className="card-text">Disponible solo para roles administrador y analista.</p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Mapa de Ecos (Diseño Stitch) */}
+        <section id="mapa-ecos" ref={echoSectionRef} className="dash-section">
+          <div className="eyebrow">
+            <Radar size={15} /> MAPA DE ECOS · CONSTELACIÓN NARRATIVA
+          </div>
+          <h2 className="section-heading" style={{ fontSize: '1.65rem', marginBottom: 14 }}>
+            Mapa de Ecos
+          </h2>
+
+          {/* Barra de filtros pill */}
+          <div className="camp-filter-tabs" role="tablist" aria-label="Filtrar ecos y narrativas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={echoFilter === 'todos'}
+              className={`camp-tab-pill ${echoFilter === 'todos' ? 'active' : ''}`}
+              onClick={() => setEchoFilter('todos')}
+            >
+              Todos los temas ({observedItems.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={echoFilter === 'solido'}
+              className={`camp-tab-pill ${echoFilter === 'solido' ? 'active' : ''}`}
+              onClick={() => setEchoFilter('solido')}
+            >
+              Eco sólido ({citedCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={echoFilter === 'sin_eco'}
+              className={`camp-tab-pill ${echoFilter === 'sin_eco' ? 'active' : ''}`}
+              onClick={() => setEchoFilter('sin_eco')}
+            >
+              Sin eco en tu web ({gapItems.length})
+            </button>
+          </div>
+
+          {/* Bloque principal 2 columnas (8 / 4) */}
+          <div className="echo-stitch-grid">
+            {/* Izquierda: Constelación narrativa (#06392C) */}
+            <div className="echo-constellation-card">
+              <div className="echo-constellation-head">
+                <div>
+                  <div className="login-roles-label">CONSTELACIÓN NARRATIVA</div>
+                  <h3 className="stitch-camp-title text-light">
+                    Dónde resuena cada relato de marca
+                  </h3>
+                </div>
+                <div className="echo-legend">
+                  <span className="echo-legend-item">
+                    <span className="confirm-volt-dot" aria-hidden="true" /> Eco propio
+                  </span>
+                  <span className="echo-legend-item">
+                    <span className="echo-dot-lilac" aria-hidden="true" /> Terceros / IA
+                  </span>
+                </div>
+              </div>
+
+              {/* Desktop SVG */}
+              <div className="echo-desktop-only">
+                <EchoMapSvg
+                  echoMap={echoMap}
+                  activeBrandName={activeBrandName}
+                  selectedNodeId={selectedNode?.id}
+                  onSelectNode={(node) => setSelectedNode(node)}
+                />
+              </div>
+
+              {/* Mobile compact 2-col grid */}
+              <div className="echo-mobile-only">
+                {(echoMap?.nodes || []).length === 0 ? (
+                  <div className="echo-empty-dark">
+                    <p>Aún no hay nodos registrados en el Mapa de Ecos.</p>
+                  </div>
+                ) : (
+                  <div className="echo-mobile-grid">
+                    {(echoMap?.nodes || []).map((node) => (
+                      <button
+                        key={node.id}
+                        type="button"
+                        className={`echo-mobile-node ${selectedNode?.id === node.id ? 'active' : ''}`}
+                        onClick={() => setSelectedNode(node)}
+                      >
+                        <span className="echo-mobile-type">{node.tipo || node.type}</span>
+                        <strong>{node.label || node.etiqueta || node.id}</strong>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {selectedNode && (
+                <div className="echo-selected-dark">
+                  <div className="login-roles-label">
+                    NODO SELECCIONADO ({selectedNode.tipo || selectedNode.type})
+                  </div>
+                  <strong>{selectedNode.label || selectedNode.etiqueta || selectedNode.id}</strong>
+                  {selectedNode.url && (
+                    <p className="stitch-meta-light">Fuente: {selectedNode.url}</p>
+                  )}
+                </div>
+              )}
+
+              <div className="echo-constellation-footer">
+                <span className="stitch-meta-light">
+                  {echoMap?.nodes?.length || 0} nodos · {echoMap?.edges?.length || 0} conexiones
+                  {echoMap?.summary?.total_menciones != null
+                    ? ` · ${echoMap.summary.total_menciones} menciones`
+                    : ''}
+                </span>
+                <button
+                  type="button"
+                  className="stitch-link-light"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                >
+                  Volver a Observatorio GEO ↑
+                </button>
+              </div>
+            </div>
+
+            {/* Derecha: Prioridad editorial */}
+            <aside className="echo-priority-card">
+              <div className="dash-camp-top">
+                <span className="card-step" style={{ marginBottom: 0 }}>
+                  PRIORIDAD EDITORIAL
+                </span>
+                <span className="status-pill status-pill-volt">
+                  {gapItems.length} hueco{gapItems.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <h3 className="stitch-camp-title">Dónde falta tu voz</h3>
+
+              {gapItems.length === 0 ? (
+                <p className="card-text">
+                  No hay brechas pendientes detectadas en las consultas actuales.
+                </p>
+              ) : (
+                <ul className="dash-context-list">
+                  {gapItems.slice(0, 4).map((g) => (
+                    <li key={g.id}>
+                      <strong>“{g.consulta}”</strong>
+                      <span className="hero-note">Sin mención directa en última lectura</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <Link to="/chat" className="btn btn-primary btn-pill" style={{ width: '100%' }}>
+                Redactar borrador en chat →
+              </Link>
+            </aside>
+          </div>
+
+          {/* Grilla inferior de ecos filtrables */}
+          {filteredEchoCards.length > 0 && (
+            <div className="grid-2" style={{ marginTop: 22 }}>
+              {filteredEchoCards.map((item) => (
+                <article
+                  key={item.id}
+                  className={
+                    item.hasBrandMention
+                      ? 'geo-editorial-card'
+                      : 'geo-editorial-card stitch-camp-ink-border'
+                  }
+                >
+                  <div className="dash-camp-top">
+                    <span
+                      className={
+                        item.hasBrandMention
+                          ? 'status-pill status-pill-lilac'
+                          : 'status-pill status-pill-volt'
+                      }
+                    >
+                      {item.hasBrandMention ? 'Eco sólido' : 'Sin eco en tu web'}
+                    </span>
+                    <span className="dash-camp-date">{formatDate(item.fecha)}</span>
+                  </div>
+                  <h3 className="geo-question-title">“{item.consulta}”</h3>
+                  <div className="stitch-quick-links">
+                    <Link to="/campanas" className="inline-link">
+                      Vincular a Campañas →
+                    </Link>
+                    <Link to="/chat" className="inline-link">
+                      Trabajar en Chat →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </AppLayout>
+  );
+}

@@ -1,0 +1,89 @@
+const express = require('express');
+const agentController = require('../controllers/agentController');
+const { authJwt } = require('../middlewares/authJwt');
+const { requireRole } = require('../middlewares/requireRole');
+const { requireOrgMembership } = require('../middlewares/requireOrgMembership');
+const { validateBody } = require('../middlewares/validateRequest');
+
+const router = express.Router();
+
+const EXEC_READ_ROLES = ['administrador', 'analista', 'auditor'];
+const AGENT_RUN_ROLES = ['administrador', 'analista'];
+
+router.get('/', authJwt, requireOrgMembership, agentController.listAgents);
+router.get(
+  '/executions',
+  authJwt,
+  requireRole(...EXEC_READ_ROLES),
+  requireOrgMembership,
+  agentController.listExecutions
+);
+
+router.post(
+  '/market-trends',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([
+    { field: 'sector', required: true, type: 'string', minLength: 2 },
+    { field: 'mercado', required: false, type: 'string' },
+    { field: 'tema', required: false, type: 'string' },
+  ]),
+  agentController.runMarketTrends
+);
+
+router.post(
+  '/audience',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'campana_id', required: true, type: 'uuid' }]),
+  agentController.runAudience
+);
+
+router.post(
+  '/competitive-intel',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'consulta', required: true, type: 'string', minLength: 3 }]),
+  agentController.runCompetitiveIntel
+);
+
+router.post(
+  '/geo-observer',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'consulta_id', required: true, type: 'uuid' }]),
+  agentController.runGeoObserver
+);
+
+router.post(
+  '/mentions-evidence',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'respuesta_id', required: true, type: 'uuid' }]),
+  agentController.runMentionsEvidence
+);
+
+router.post(
+  '/campaign-monitor',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'campana_id', required: true, type: 'uuid' }]),
+  agentController.runCampaignMonitor
+);
+
+router.post(
+  '/strategy-advisor',
+  authJwt,
+  requireRole(...AGENT_RUN_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'campana_id', required: true, type: 'uuid' }]),
+  agentController.runStrategyAdvisor
+);
+
+module.exports = router;

@@ -1,0 +1,354 @@
+const db = require('../config/db');
+
+async function listCampaigns(organizacionId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, marca_id, creada_por, nombre, descripcion, objetivo,
+            publico_objetivo, estado, fecha_lanzamiento_aproximada, fecha_lanzamiento_real,
+            presupuesto, moneda, creada_en, actualizada_en
+     FROM campanas
+     WHERE organizacion_id = $1
+     ORDER BY creada_en DESC`,
+    [organizacionId]
+  );
+  return result.rows;
+}
+
+async function getCampaignById(organizacionId, id) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, marca_id, creada_por, nombre, descripcion, objetivo,
+            publico_objetivo, estado, fecha_lanzamiento_aproximada, fecha_lanzamiento_real,
+            presupuesto, moneda, creada_en, actualizada_en
+     FROM campanas
+     WHERE organizacion_id = $1 AND id = $2
+     LIMIT 1`,
+    [organizacionId, id]
+  );
+  return result.rows[0] || null;
+}
+
+async function listCampaignChannels(organizacionId, campanaId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, campana_id, canal, creado_en
+     FROM canales_campana
+     WHERE organizacion_id = $1 AND campana_id = $2
+     ORDER BY creado_en ASC`,
+    [organizacionId, campanaId]
+  );
+  return result.rows;
+}
+
+async function addCampaignChannel({ organizacionId, campanaId, canal }) {
+  const result = await db.query(
+    `INSERT INTO canales_campana (organizacion_id, campana_id, canal)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (campana_id, canal) DO NOTHING
+     RETURNING id, organizacion_id, campana_id, canal, creado_en`,
+    [organizacionId, campanaId, canal.trim()]
+  );
+  return result.rows[0] || null;
+}
+
+async function createCampaign({
+  organizacionId,
+  marcaId = null,
+  creadaPor,
+  nombre,
+  descripcion = null,
+  objetivo = null,
+  publicoObjetivo = null,
+  estado = 'borrador',
+  fechaLanzamientoAproximada = null,
+  fechaLanzamientoReal = null,
+  presupuesto = null,
+  moneda = null,
+}) {
+  const result = await db.query(
+    `INSERT INTO campanas (
+       organizacion_id, marca_id, creada_por, nombre, descripcion, objetivo,
+       publico_objetivo, estado, fecha_lanzamiento_aproximada, fecha_lanzamiento_real,
+       presupuesto, moneda
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     RETURNING id, organizacion_id, marca_id, creada_por, nombre, descripcion, objetivo,
+               publico_objetivo, estado, fecha_lanzamiento_aproximada, fecha_lanzamiento_real,
+               presupuesto, moneda, creada_en, actualizada_en`,
+    [
+      organizacionId,
+      marcaId,
+      creadaPor,
+      nombre.trim(),
+      descripcion,
+      objetivo,
+      publicoObjetivo,
+      estado,
+      fechaLanzamientoAproximada,
+      fechaLanzamientoReal,
+      presupuesto,
+      moneda,
+    ]
+  );
+  return result.rows[0];
+}
+
+async function updateCampaign({ organizacionId, id, fields }) {
+  const result = await db.query(
+    `UPDATE campanas
+     SET nombre = COALESCE($3, nombre),
+         descripcion = COALESCE($4, descripcion),
+         objetivo = COALESCE($5, objetivo),
+         publico_objetivo = COALESCE($6, publico_objetivo),
+         estado = COALESCE($7, estado),
+         marca_id = COALESCE($8, marca_id),
+         fecha_lanzamiento_aproximada = COALESCE($9, fecha_lanzamiento_aproximada),
+         fecha_lanzamiento_real = COALESCE($10, fecha_lanzamiento_real),
+         presupuesto = COALESCE($11, presupuesto),
+         moneda = COALESCE($12, moneda),
+         actualizada_en = now()
+     WHERE organizacion_id = $1 AND id = $2
+     RETURNING id, organizacion_id, marca_id, creada_por, nombre, descripcion, objetivo,
+               publico_objetivo, estado, fecha_lanzamiento_aproximada, fecha_lanzamiento_real,
+               presupuesto, moneda, creada_en, actualizada_en`,
+    [
+      organizacionId,
+      id,
+      fields.nombre !== undefined ? fields.nombre.trim() : null,
+      fields.descripcion !== undefined ? fields.descripcion : null,
+      fields.objetivo !== undefined ? fields.objetivo : null,
+      fields.publico_objetivo !== undefined ? fields.publico_objetivo : null,
+      fields.estado !== undefined ? fields.estado : null,
+      fields.marca_id !== undefined ? fields.marca_id : null,
+      fields.fecha_lanzamiento_aproximada !== undefined ? fields.fecha_lanzamiento_aproximada : null,
+      fields.fecha_lanzamiento_real !== undefined ? fields.fecha_lanzamiento_real : null,
+      fields.presupuesto !== undefined ? fields.presupuesto : null,
+      fields.moneda !== undefined ? fields.moneda : null,
+    ]
+  );
+  return result.rows[0] || null;
+}
+
+async function listTasks(organizacionId, campanaId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, campana_id, asignada_a, titulo, descripcion,
+            completada, fecha_limite, completada_en, creada_en
+     FROM tareas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2
+     ORDER BY creada_en ASC`,
+    [organizacionId, campanaId]
+  );
+  return result.rows;
+}
+
+async function createTask({
+  organizacionId,
+  campanaId,
+  asignadaA = null,
+  titulo,
+  descripcion = null,
+  fechaLimite = null,
+}) {
+  const result = await db.query(
+    `INSERT INTO tareas_campana (organizacion_id, campana_id, asignada_a, titulo, descripcion, fecha_limite)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, organizacion_id, campana_id, asignada_a, titulo, descripcion,
+               completada, fecha_limite, completada_en, creada_en`,
+    [organizacionId, campanaId, asignadaA, titulo.trim(), descripcion, fechaLimite]
+  );
+  return result.rows[0];
+}
+
+async function updateTask({ organizacionId, campanaId, taskId, fields }) {
+  const result = await db.query(
+    `UPDATE tareas_campana
+     SET titulo = COALESCE($4, titulo),
+         descripcion = COALESCE($5, descripcion),
+         asignada_a = COALESCE($6, asignada_a),
+         completada = COALESCE($7, completada),
+         fecha_limite = COALESCE($8, fecha_limite),
+         completada_en = CASE
+           WHEN $7 = true THEN COALESCE(completada_en, now())
+           WHEN $7 = false THEN NULL
+           ELSE completada_en
+         END
+     WHERE organizacion_id = $1 AND campana_id = $2 AND id = $3
+     RETURNING id, organizacion_id, campana_id, asignada_a, titulo, descripcion,
+               completada, fecha_limite, completada_en, creada_en`,
+    [
+      organizacionId,
+      campanaId,
+      taskId,
+      fields.titulo !== undefined ? fields.titulo.trim() : null,
+      fields.descripcion !== undefined ? fields.descripcion : null,
+      fields.asignada_a !== undefined ? fields.asignada_a : null,
+      fields.completada !== undefined ? fields.completada : null,
+      fields.fecha_limite !== undefined ? fields.fecha_limite : null,
+    ]
+  );
+  return result.rows[0] || null;
+}
+
+async function listGoals(organizacionId, campanaId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, campana_id, nombre_metrica, valor_objetivo,
+            umbral_desviacion_pct, unidad, periodo_inicio, periodo_fin, creada_en
+     FROM metas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2
+     ORDER BY creada_en DESC`,
+    [organizacionId, campanaId]
+  );
+  return result.rows;
+}
+
+async function createGoal({
+  organizacionId,
+  campanaId,
+  nombreMetrica,
+  valorObjetivo,
+  umbralDesviacionPct = null,
+  unidad = null,
+  periodoInicio = null,
+  periodoFin = null,
+}) {
+  const result = await db.query(
+    `INSERT INTO metas_campana (
+       organizacion_id, campana_id, nombre_metrica, valor_objetivo,
+       umbral_desviacion_pct, unidad, periodo_inicio, periodo_fin
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING id, organizacion_id, campana_id, nombre_metrica, valor_objetivo,
+               umbral_desviacion_pct, unidad, periodo_inicio, periodo_fin, creada_en`,
+    [
+      organizacionId,
+      campanaId,
+      nombreMetrica.trim(),
+      valorObjetivo,
+      umbralDesviacionPct,
+      unidad,
+      periodoInicio,
+      periodoFin,
+    ]
+  );
+  return result.rows[0];
+}
+
+async function findGoalByMetricName(organizacionId, campanaId, nombreMetrica) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, campana_id, nombre_metrica, valor_objetivo,
+            umbral_desviacion_pct, unidad, periodo_inicio, periodo_fin, creada_en
+     FROM metas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2 AND LOWER(nombre_metrica) = LOWER($3)
+     ORDER BY creada_en DESC
+     LIMIT 1`,
+    [organizacionId, campanaId, nombreMetrica.trim()]
+  );
+  return result.rows[0] || null;
+}
+
+async function listMetrics(organizacionId, campanaId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, campana_id, canal, nombre_metrica, valor,
+            unidad, periodo_inicio, periodo_fin, fuente, observada_en
+     FROM metricas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2
+     ORDER BY observada_en DESC`,
+    [organizacionId, campanaId]
+  );
+  return result.rows;
+}
+
+async function createMetric({
+  organizacionId,
+  campanaId,
+  canal = null,
+  nombreMetrica,
+  valor,
+  unidad = null,
+  periodoInicio = null,
+  periodoFin = null,
+  fuente = null,
+}) {
+  const result = await db.query(
+    `INSERT INTO metricas_campana (
+       organizacion_id, campana_id, canal, nombre_metrica, valor,
+       unidad, periodo_inicio, periodo_fin, fuente
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, organizacion_id, campana_id, canal, nombre_metrica, valor,
+               unidad, periodo_inicio, periodo_fin, fuente, observada_en`,
+    [
+      organizacionId,
+      campanaId,
+      canal,
+      nombreMetrica.trim(),
+      valor,
+      unidad,
+      periodoInicio,
+      periodoFin,
+      fuente,
+    ]
+  );
+  return result.rows[0];
+}
+
+async function createAlertIdempotent({
+  organizacionId,
+  campanaId,
+  asignadaA = null,
+  tipo,
+  mensaje,
+  programadaPara,
+}) {
+  const result = await db.query(
+    `INSERT INTO alertas (organizacion_id, campana_id, asignada_a, tipo, mensaje, programada_para)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (campana_id, tipo, programada_para) DO NOTHING
+     RETURNING id, organizacion_id, campana_id, asignada_a, tipo, mensaje,
+               estado, programada_para, vista_en, creada_en`,
+    [organizacionId, campanaId, asignadaA, tipo, mensaje, programadaPara]
+  );
+  return result.rows[0] || null;
+}
+
+async function listAlertsByCampaign(organizacionId, campanaId) {
+  const result = await db.query(
+    `SELECT id, organizacion_id, campana_id, asignada_a, tipo, mensaje,
+            estado, programada_para, vista_en, creada_en
+     FROM alertas
+     WHERE organizacion_id = $1 AND campana_id = $2
+     ORDER BY creada_en DESC`,
+    [organizacionId, campanaId]
+  );
+  return result.rows;
+}
+
+async function updateAlertStatus({ organizacionId, alertId, estado }) {
+  const result = await db.query(
+    `UPDATE alertas
+     SET estado = $3,
+         vista_en = CASE WHEN $3 IN ('vista', 'resuelta') THEN COALESCE(vista_en, now()) ELSE vista_en END
+     WHERE organizacion_id = $1 AND id = $2
+     RETURNING id, organizacion_id, campana_id, asignada_a, tipo, mensaje,
+               estado, programada_para, vista_en, creada_en`,
+    [organizacionId, alertId, estado]
+  );
+  return result.rows[0] || null;
+}
+
+module.exports = {
+  listCampaigns,
+  getCampaignById,
+  listCampaignChannels,
+  addCampaignChannel,
+  createCampaign,
+  updateCampaign,
+  listTasks,
+  createTask,
+  updateTask,
+  listGoals,
+  createGoal,
+  findGoalByMetricName,
+  listMetrics,
+  createMetric,
+  createAlertIdempotent,
+  listAlertsByCampaign,
+  updateAlertStatus,
+};
