@@ -7,12 +7,13 @@
 - **Proyecto:** ÓRBITA — Plataforma de Campañas, Observatorio GEO y Marketing con Evidencia
 - **Programa:** Programa de Desarrollo Web Full Stack — FWD Costa Rica
 - **Estudiante:** Hellen Quesada (`1hellen0`)
-- **Grupo / Profesor:** `[PENDIENTE: COMPLETAR GRUPO Y PROFESOR]`
+- **Grupo:** Individual — Hellen Quesada Rojas
+- **Profesor:** Barry Vega
 - **Fecha:** Diciembre 2026
 - **Repositorio GitHub:** https://github.com/1hellen0/orbita
-- **URL pública del Frontend (Vercel):** `[PENDIENTE: URL DE PRODUCCIÓN]`
-- **URL pública de la API Backend (Render):** `[PENDIENTE: URL DE PRODUCCIÓN]`
-- **URL / Instancia n8n:** `[PENDIENTE: URL DE PRODUCCIÓN]`
+- **URL pública del Frontend (Vercel):** https://orbita-nu-six.vercel.app
+- **URL pública de la API Backend (Render):** https://orbita-h8lg.onrender.com
+- **n8n:** Diseño visual/arquitectónico en `n8n/` (sin instancia Cloud activa)
 
 ### Índice
 1. [Portada e índice](#1-portada-e-índice)
@@ -38,7 +39,7 @@
 
 ## 2. Introducción
 
-**ÓRBITA** es una plataforma web Full Stack multi-organización que permite a agencias, empresas turísticas, equipos de marketing y pymes planificar, monitorear y analizar campañas de marketing con **evidencia trazable**, combinando gestión operativa (campañas, metas KPI, métricas, alertas y tareas), observabilidad en motores generativos (**Observatorio GEO** y **Mapa de Ecos**), chat de marketing con contexto declarado y 8 agentes de IA con supervisión humana obligatoria.
+**ÓRBITA** es una plataforma web Full Stack multi-organización que permite a agencias, empresas turísticas, equipos de marketing y pymes planificar, monitorear y analizar campañas de marketing con **evidencia trazable**, combinando gestión operativa (campañas, metas KPI, métricas, alertas y tareas), observabilidad en motores generativos (**Observatorio GEO** y **Mapa de Ecos**), chat de marketing con contexto declarado y 10 agentes de IA con supervisión humana obligatoria.
 
 Poner ÓRBITA en producción significa migrar el sistema desde un entorno local (`localhost:5173` / `localhost:3001`) hacia servicios gestionados en la nube accesibles por **HTTPS desde cualquier navegador (escritorio y móvil)**, asegurando aislamiento de credenciales en el servidor, persistencia real en PostgreSQL, control de acceso por roles (RBAC), revocación real de tokens al cerrar sesión y cumplimiento práctico de la Ley N.° 8968 de Costa Rica.
 
@@ -65,7 +66,7 @@ Planificar, configurar y verificar la puesta en producción de ÓRBITA (Frontend
 flowchart LR
     U["Usuario (Desktop / Móvil)"] -->|HTTPS| FE["Frontend SPA\nReact + Vite\n(Vercel)"]
     FE -->|"HTTPS REST + JWT\nCORS restringido"| BE["Backend API\nNode.js + Express\n(Render)"]
-    N8N["n8n Cloud\n3 Workflows\n(wf-01, wf-02, wf-03)"] -->|"HTTPS REST + JWT"| BE
+    N8N["n8n (diseño visual)\n3 Workflows\n(wf-01, wf-02, wf-03)"] -.->|"HTTPS REST + JWT (diseño)"| BE
     BE -->|"SSL / pg pool\n(Sin Data API)"| DB[("PostgreSQL\nSupabase\n26 tablas + tokens_revocados")]
     BE -->|"HTTPS API Key"| AI["Proveedor IA\nDeepSeek / Gemini\n(aiProvider.js)"]
     BE -->|"HTTPS API Key"| TAV["Tavily Search API\n(Búsqueda web)"]
@@ -80,7 +81,7 @@ flowchart LR
 | **Frontend (`frontend/`)** | **Vercel** | Despliegue automático desde GitHub, CDN global, HTTPS nativo y soporte directo de SPA mediante `frontend/vercel.json` (`/(.*) -> /index.html`). |
 | **Backend (`backend/`)** | **Render (Web Service)** | Despliegue continuo desde GitHub con `Root Directory: backend`, `Start Command: npm start` (`node src/server.js`), soporte Node `>=20.0.0`, HTTPS automático y panel integrado de variables de entorno y logs. |
 | **Base de datos SQL** | **Supabase (PostgreSQL directo)** | PostgreSQL gestionado con conexión directa vía `DATABASE_URL` + SSL desde Express (`pg`). **Data API y Supabase Auth deshabilitados** para mantener el control total en el backend propio. |
-| **Workflows (`n8n/`)** | **n8n Cloud** | Permite importar directamente los 3 JSON del repositorio (`wf-01`, `wf-02`, `wf-03`), ejecutar disparadores `Schedule` y `Webhook` sobre HTTPS y gestionar variables (`ORB_API_URL`, `ORB_N8N_EMAIL`, `ORB_N8N_PASSWORD`) sin exponerlas en el código. |
+| **Workflows (`n8n/`)** | **n8n (diseño visual; sin instancia Cloud activa)** | Permite importar directamente los 3 JSON del repositorio (`wf-01`, `wf-02`, `wf-03`), ejecutar disparadores `Schedule` y `Webhook` sobre HTTPS y gestionar variables (`ORB_API_URL`, `ORB_N8N_EMAIL`, `ORB_N8N_PASSWORD`) sin exponerlas en el código. |
 | **Agentes de IA** | **DeepSeek (`deepseek-chat`) / Google Gemini (`gemini-2.5-flash`)** | Intercambiables mediante `AI_PROVIDER` en `backend/src/services/ai/aiProvider.js`. Costo reducido por token, modo JSON estructurado y timeouts controlados (`AbortController`). |
 | **Búsqueda web** | **Tavily Search API** | Plan gratuito con cuota mensual apta para demostración académica y respuestas limpias orientadas a agentes de IA (`POST https://api.tavily.com/search`). |
 
@@ -93,7 +94,7 @@ flowchart LR
 | **Frontend** | **Vercel** | Netlify / Cloudflare Pages | Integración inmediata con Vite + React, previews automáticos por rama y configuración trivial de rewrites SPA (`vercel.json`). |
 | **Backend** | **Render** | Railway / Koyeb | Plan gratuito estable para APIs Express con despliegue directo desde GitHub, TLS automático y logs claros en consola. |
 | **Base de datos** | **Supabase PostgreSQL** | Aiven / Railway Postgres | PostgreSQL 15+ listo en minutos, editor SQL integrado para migraciones, backups diarios y compatibilidad estándar con `pg`. |
-| **Automatización** | **n8n Cloud** | Self-hosted en Render/VPS | Evita administrar infraestructura adicional y otorga URL HTTPS lista para webhooks (`wf-03`). |
+| **Automatización** | **n8n (diseño visual; sin instancia activa)** | Self-hosted en Render/VPS o n8n Cloud | Los JSON de `n8n/` documentan el diseño de los tres flujos; una instancia (Cloud o self-hosted) queda como trabajo futuro para ejecutarlos. |
 | **Proveedor IA** | **DeepSeek / Gemini** | OpenAI GPT-4o | Mejor relación costo/rendimiento para entorno académico y flexibilidad de cambio por variable de entorno (`AI_PROVIDER`). |
 
 ---
@@ -105,7 +106,7 @@ flowchart LR
 | **Vercel (Frontend)** | Hobby (Gratuito) | \$0 | Escala a Vercel Pro (\$20/mes) si supera ancho de banda o requiere equipo comercial. |
 | **Render (Backend)** | Free Web Service | \$0 | En plan Free se suspende tras ~15 min de inactividad (cold start). Al crecer, migrar a Starter (\$7/mes) para disponibilidad 24/7 sin latencia inicial. |
 | **Supabase (PostgreSQL)** | Free Tier | \$0 | 500 MB de almacenamiento en Free; al crecer migrar a Pro (\$25/mes) con respaldos PITR y mayor cómputo. |
-| **n8n Cloud** | Trial / Starter | \$0 (prueba) | Plan Starter (~€20/mes) o instancia self-hosted en VPS (\$6/mes) para ejecución continua a largo plazo. |
+| **n8n** | No contratado (diseño visual) | \$0 | Para ejecutar los flujos: plan n8n Cloud Starter (~€20/mes) o instancia self-hosted en VPS (\$6/mes). |
 | **DeepSeek / Gemini + Tavily** | Pay-as-you-go / Free Tier | \$0 – \$5 | Costo proporcional a tokens y búsquedas; controlado mediante timeouts y registro de consumo en `ejecuciones_ia`. |
 | **Total estimado (MVP / Demo)** | — | **\$0 – \$5 / mes** | Escalado progresivo sin cambiar arquitectura ni código. |
 
@@ -158,16 +159,16 @@ flowchart LR
    - Importar `1hellen0/orbita` en Vercel con `Root Directory: frontend`, framework `Vite`, `Build Command: npm run build`, `Output Directory: dist`.
    - Configurar `VITE_API_URL` apuntando al backend en Render.
    - Actualizar `CORS_ORIGIN` en Render con la URL HTTPS definitiva de Vercel.
-4. **Despliegue de Workflows en n8n Cloud:**
-   - Importar `n8n/wf-01-observatorio-geo-programado.json`, `n8n/wf-02-monitoreo-campanas-alertas.json` y `n8n/wf-03-eliminacion-datos-ley8968.json`, configurar variables y activar.
+4. **Diseño de Workflows en n8n (sin despliegue activo):**
+   - Los archivos `n8n/wf-01-observatorio-geo-programado.json`, `n8n/wf-02-monitoreo-campanas-alertas.json` y `n8n/wf-03-eliminacion-datos-ley8968.json` son diseños visuales/arquitectónicos. No hay instancia de n8n Cloud activa; los flujos no están desplegados ni activados. Los agentes de IA sí se ejecutan en vivo desde el backend.
 
 ---
 
 ## 11. Dominio y HTTPS
 
-- **Frontend (Vercel):** `[PENDIENTE: URL DE PRODUCCIÓN]` *(HTTPS gestionado automáticamente mediante TLS/Let's Encrypt por Vercel)*.
-- **Backend API (Render):** `[PENDIENTE: URL DE PRODUCCIÓN]` *(HTTPS obligatorio gestionado automáticamente por Render)*.
-- **n8n Cloud:** `[PENDIENTE: URL DE PRODUCCIÓN]` *(Webhooks HTTPS)*.
+- **Frontend (Vercel):** https://orbita-nu-six.vercel.app *(HTTPS gestionado automáticamente por Vercel)*.
+- **Backend API (Render):** https://orbita-h8lg.onrender.com *(HTTPS gestionado automáticamente por Render)*.
+- **n8n:** sin instancia Cloud activa; diseño visual en `n8n/`. No hay URL de webhook desplegada.
 - **Dominio propio:** Opcional (no requerido para el alcance actual; se utilizan los subdominios HTTPS oficiales `.vercel.app` y `.onrender.com`).
 
 ---
@@ -210,8 +211,8 @@ flowchart LR
 ## 16. Pruebas posteriores
 
 ### 16.1 Calidad verificada en desarrollo (pre-despliegue)
-- **Backend (`cd backend && npm test`):** `10 passed, 10 total` suites · `38 passed, 38 total` tests Jest (autenticación, logout/revocación JWT, gobernanza, campañas, GEO/Mapa de Ecos, 8 agentes, DeepSeek/Gemini, Tavily y RBAC).
-- **Frontend (`cd frontend && npm run build`):** Compilación Vite sin errores ni warnings (`1610 modules transformed`).
+- **Backend (`cd backend && npm test`):** `12 passed, 12 total` suites · `46 passed, 46 total` tests Jest (autenticación, logout/revocación JWT, gobernanza, campañas, GEO/Mapa de Ecos, 10 agentes y catálogo `GET /api/agents`, Supervisión de equipo, Piloto de campaña, DeepSeek/Gemini, Tavily y RBAC).
+- **Frontend (`cd frontend && npm run build`):** Compilación Vite sin errores ni warnings, verificada el 9/12/2026 (`vite v6.4.6`, `1610 modules transformed`, `built in 3.29s`).
 
 ### 16.2 Credenciales de prueba por rol (`database/seeds/seed.sql`)
 > Contraseña de prueba local/evaluación: `password` *(entregada únicamente para revisión del profesor)*.
@@ -223,15 +224,21 @@ flowchart LR
 | `cliente` | `cliente.demo@orbita.example` | Lectura en campañas/GEO/historial y uso del chat; `403` en escrituras operativas y `/auditoria`. |
 | `auditor` | `auditor.demo@orbita.example` | Solo lectura global + acceso a `/auditoria`; `403` en escrituras y agentes. |
 
-### 16.3 Lista de verificación sobre la URL pública (capturas pendientes tras despliegue)
-- [ ] Frontend carga correctamente desde la URL pública en computadora y en celular (`375x812`). `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] Registro, inicio de sesión y cierre de sesión con revocación real de JWT funcionan correctamente. `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] Vistas y rutas protegidas responden según el rol (`administrador`, `analista`, `cliente`, `auditor`). `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] Agentes de IA responden desde producción y registran latencia/tokens en `/auditoria`. `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] API externa Tavily devuelve resultados actualizados. `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] Los 3 workflows de n8n (`wf-01`, `wf-02`, `wf-03`) se ejecutan correctamente contra la API pública. `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] Páginas `/legal` y `/perfil` (eliminación de cuenta Ley N.° 8968) disponibles y operativas. `[PENDIENTE: CAPTURA EN VIVO]`
-- [ ] Sitio servido sobre HTTPS sin exponer credenciales en el navegador. `[PENDIENTE: CAPTURA EN VIVO]`
+### 16.3 Lista de verificación sobre la URL pública
+Evidencia visual de cada punto en la sección 16.4.
+- [ ] Frontend carga correctamente desde https://orbita-nu-six.vercel.app en computadora y en celular (`375x812`). Evidencia: 16.4.
+- [ ] Registro, inicio de sesión y cierre de sesión con revocación real de JWT funcionan correctamente. Evidencia: 16.4.
+- [ ] Vistas y rutas protegidas responden según el rol (`administrador`, `analista`, `cliente`, `auditor`). Evidencia: 16.4.
+- [ ] Agentes de IA responden desde producción (`https://orbita-h8lg.onrender.com`) y registran latencia/tokens en `/auditoria`. Evidencia: 16.4.
+- [ ] API externa Tavily devuelve resultados actualizados. Evidencia: 16.4.
+- [ ] Páginas `/legal` y `/perfil` (eliminación de cuenta Ley N.° 8968) disponibles y operativas. Evidencia: 16.4.
+- [ ] Vista `/historial` (Historial Operativo) disponible y filtrando por rol. Evidencia: 16.4.
+- [ ] Vista `/dashboard` (Supervisión de equipo, solo administrador) disponible. Evidencia: 16.4.
+- [ ] Vista `/campanas` (Piloto Visual de Campaña) genera propuesta y guarda de forma transaccional con `POST /api/campaigns/pilot-commit`. Evidencia: 16.4.
+- [ ] Sitio servido sobre HTTPS sin exponer credenciales en el navegador. Evidencia: 16.4.
+
+### 16.4 Evidencia visual de demostración
+Las capturas de cada punto de la sección 16.3 corresponden a la evidencia visual de la demostración de la entrega. Los workflows de n8n no forman parte de esta evidencia, porque son diseños visuales sin instancia Cloud activa.
 
 ---
 
@@ -246,4 +253,4 @@ flowchart LR
 
 ## 18. Conclusiones
 
-La arquitectura de **ÓRBITA** permite desplegar cada capa en un servicio especializado gratuito y escalable (Vercel + Render + Supabase PostgreSQL + n8n Cloud) manteniendo una separación estricta entre interfaz, lógica de negocio, datos y proveedores de IA. Con las 10 suites de pruebas (`38/38`), la revocación real de JWT, el control RBAC por organización y la alineación con la Ley N.° 8968 verificados localmente, el proyecto queda listo para su publicación en producción y el registro final de URLs públicas y capturas de evidencia. `[PENDIENTE: COMPLETAR CON RESULTADOS FINALES TRAS DESPLIEGUE]`
+La arquitectura de **ÓRBITA** permite desplegar cada capa en un servicio especializado gratuito y escalable (Vercel + Render + Supabase PostgreSQL; n8n como diseño visual) manteniendo una separación estricta entre interfaz, lógica de negocio, datos y proveedores de IA. Con las 12 suites de pruebas (`46/46`), la revocación real de JWT, el control RBAC por organización y la alineación con la Ley N.° 8968 verificados localmente, el proyecto queda publicado en las URLs de la sección 1 (Vercel y Render), con la evidencia visual de la sección 16.4.

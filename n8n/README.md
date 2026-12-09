@@ -1,6 +1,6 @@
 # Workflows de n8n — Órbita
 
-Esta carpeta contiene los **3 workflows exportados en formato JSON** exigidos por el proyecto final, conectados a los endpoints reales del backend Express de Órbita. Ningún archivo incluye contraseñas, tokens JWT, API keys ni URLs privadas reales.
+Esta carpeta contiene los **3 workflows en formato JSON** exigidos por el proyecto final. Son **diseños visuales / arquitectónicos** que describen cómo se conectarían a los endpoints del backend Express de Órbita. **No hay una instancia de n8n Cloud activa**: los flujos no se ejecutan en vivo en este proyecto. Los **10 agentes de IA sí se ejecutan en vivo** desde el backend de Órbita (`POST /api/agents/*`). Ningún archivo incluye contraseñas, tokens JWT, API keys ni URLs privadas reales.
 
 ---
 

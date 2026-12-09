@@ -209,3 +209,27 @@ describe('Los 8 agentes especializados y RBAC', () => {
     expect(res2.status).toBe(403);
   });
 });
+
+describe('GET /api/agents: catálogo de agentes', () => {
+  const agentController = require('../src/controllers/agentController');
+
+  test('lista los 10 agentes reales con endpoint y roles coherentes con las rutas', () => {
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    agentController.listAgents({}, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    const { items } = res.json.mock.calls[0][0];
+    expect(items).toHaveLength(10);
+    expect(items.map((a) => a.id)).toEqual(
+      expect.arrayContaining(['team_supervision', 'campaign_pilot', 'strategy_advisor'])
+    );
+
+    const supervision = items.find((a) => a.id === 'team_supervision');
+    expect(supervision.endpoint).toBe('POST /api/agents/team-supervision');
+    expect(supervision.roles).toEqual(['administrador']);
+
+    const pilot = items.find((a) => a.id === 'campaign_pilot');
+    expect(pilot.endpoint).toBe('POST /api/agents/campaign-pilot');
+    expect(pilot.roles).toEqual(['administrador', 'analista']);
+  });
+});
