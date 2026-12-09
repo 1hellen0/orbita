@@ -96,6 +96,21 @@ export default function CampaignsPage() {
   const [aiResult, setAiResult] = useState(null);
   const [addedRecs, setAddedRecs] = useState({});
 
+  // Visual Campaign Pilot Builder state
+  const [showPilotBuilder, setShowPilotBuilder] = useState(false);
+  const [pilotForm, setPilotForm] = useState({
+    nombre: '',
+    objetivo: '',
+    audiencia: '',
+    marca_o_producto: '',
+    canales: 'Instagram, LinkedIn, Blog / GEO',
+    presupuesto: '',
+    duracion_dias: 30,
+  });
+  const [pilotDraft, setPilotDraft] = useState(null);
+  const [pilotLoading, setPilotLoading] = useState(false);
+  const [pilotSaving, setPilotSaving] = useState(false);
+
   const loadCampaigns = async () => {
     setLoading(true);
     setError('');
@@ -376,6 +391,79 @@ export default function CampaignsPage() {
     }
   };
 
+  const handleGeneratePilot = async (e) => {
+    e.preventDefault();
+    if (!canWrite || pilotLoading) return;
+    setPilotLoading(true);
+    setError('');
+    setNotice('');
+    setPilotDraft(null);
+    try {
+      const channelsArr = pilotForm.canales
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const res = await agentsApi.generateCampaignPilot({
+        nombre: pilotForm.nombre.trim(),
+        objetivo: pilotForm.objetivo.trim(),
+        audiencia: pilotForm.audiencia.trim(),
+        marca_o_producto: pilotForm.marca_o_producto.trim(),
+        canales: channelsArr,
+        presupuesto: pilotForm.presupuesto ? Number(pilotForm.presupuesto) : null,
+        duracion_dias: Number(pilotForm.duracion_dias) || 30,
+      });
+      setPilotDraft(res?.resultado || res);
+    } catch (err) {
+      setError(
+        err.message ||
+          'No se pudo generar el Piloto Visual con IA (verifica la clave de IA en backend).'
+      );
+    } finally {
+      setPilotLoading(false);
+    }
+  };
+
+  const handleCommitPilot = async () => {
+    if (!canWrite || !pilotDraft || pilotSaving) return;
+    setPilotSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await campaignsApi.commitPilot({
+        nombre: pilotDraft.resumen_piloto?.titulo || pilotForm.nombre.trim(),
+        objetivo: pilotForm.objetivo.trim(),
+        publico_objetivo: pilotForm.audiencia.trim(),
+        descripcion: pilotDraft.resumen_piloto?.propuesta_valor || pilotForm.objetivo.trim(),
+        presupuesto: pilotForm.presupuesto ? Number(pilotForm.presupuesto) : null,
+        metas_proyectadas: pilotDraft.metas_proyectadas || [],
+        cronograma_tareas: pilotDraft.cronograma_tareas || [],
+        consultas_geo_iniciales: pilotDraft.consultas_geo_iniciales || [],
+      });
+      setShowPilotBuilder(false);
+      setPilotDraft(null);
+      setPilotForm({
+        nombre: '',
+        objetivo: '',
+        audiencia: '',
+        marca_o_producto: '',
+        canales: 'Instagram, LinkedIn, Blog / GEO',
+        presupuesto: '',
+        duracion_dias: 30,
+      });
+      setNotice(
+        `Piloto "${res?.campaign?.nombre || 'Campaña'}" guardado en PostgreSQL con ${res?.goals?.length || 0} metas, ${res?.tasks?.length || 0} tareas y ${res?.geo_queries?.length || 0} consultas GEO.`
+      );
+      await loadCampaigns();
+      if (res?.campaign?.id) {
+        setSelectedId(res.campaign.id);
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo guardar el piloto en la base de datos.');
+    } finally {
+      setPilotSaving(false);
+    }
+  };
+
   return (
     <AppLayout>
       <div className="container dash-container">
@@ -404,13 +492,22 @@ export default function CampaignsPage() {
               <MessageSquare size={15} /> Planificar en chat
             </Link>
             {canWrite && (
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                onClick={() => setShowCreateForm((prev) => !prev)}
-              >
-                <Plus size={16} /> Nueva campaña
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-lilac btn-pill"
+                  onClick={() => setShowPilotBuilder((prev) => !prev)}
+                >
+                  <Sparkles size={16} /> Crear Piloto Visual con IA
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  onClick={() => setShowCreateForm((prev) => !prev)}
+                >
+                  <Plus size={16} /> Nueva campaña
+                </button>
+              </>
             )}
           </div>
         </section>
@@ -424,6 +521,248 @@ export default function CampaignsPage() {
           <div className="form-alert form-alert-success" role="status">
             {notice}
           </div>
+        )}
+
+        {/* Constructor Visual de Piloto de Campaña con IA */}
+        {canWrite && showPilotBuilder && (
+          <section className="card pilot-builder-panel" aria-label="Constructor Visual de Piloto">
+            <div className="history-detail-head" style={{ paddingBottom: 12, marginBottom: 16 }}>
+              <div>
+                <div className="eyebrow">
+                  <Sparkles size={14} /> CONSTRUCTOR VISUAL DE PILOTO · AGENTE IA
+                </div>
+                <h2 className="section-heading" style={{ fontSize: '1.6rem', marginBottom: 0 }}>
+                  Diseña tu piloto antes de guardarlo en PostgreSQL
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="qr-modal-close"
+                aria-label="Cerrar constructor de piloto"
+                onClick={() => setShowPilotBuilder(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form className="contact-form" onSubmit={handleGeneratePilot}>
+              <div className="form-row-2">
+                <div className="form-field">
+                  <label htmlFor="pilot-nombre" className="form-label">
+                    Nombre de la campaña *
+                  </label>
+                  <input
+                    id="pilot-nombre"
+                    type="text"
+                    required
+                    minLength={2}
+                    className="form-input"
+                    placeholder="Ej. Temporada Verde 2026"
+                    value={pilotForm.nombre}
+                    onChange={(e) => setPilotForm((p) => ({ ...p, nombre: e.target.value }))}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="pilot-marca" className="form-label">
+                    Marca o producto
+                  </label>
+                  <input
+                    id="pilot-marca"
+                    type="text"
+                    className="form-input"
+                    placeholder="Ej. EcoLodge Arenal"
+                    value={pilotForm.marca_o_producto}
+                    onChange={(e) =>
+                      setPilotForm((p) => ({ ...p, marca_o_producto: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-field">
+                  <label htmlFor="pilot-objetivo" className="form-label">
+                    Objetivo principal *
+                  </label>
+                  <input
+                    id="pilot-objetivo"
+                    type="text"
+                    required
+                    minLength={3}
+                    className="form-input"
+                    placeholder="Ej. Incrementar reservas directas en 25%"
+                    value={pilotForm.objetivo}
+                    onChange={(e) => setPilotForm((p) => ({ ...p, objetivo: e.target.value }))}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="pilot-audiencia" className="form-label">
+                    Audiencia objetivo *
+                  </label>
+                  <input
+                    id="pilot-audiencia"
+                    type="text"
+                    required
+                    minLength={2}
+                    className="form-input"
+                    placeholder="Ej. Viajeros conscientes en Costa Rica y EE. UU."
+                    value={pilotForm.audiencia}
+                    onChange={(e) => setPilotForm((p) => ({ ...p, audiencia: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-field">
+                  <label htmlFor="pilot-canales" className="form-label">
+                    Canales (separados por coma)
+                  </label>
+                  <input
+                    id="pilot-canales"
+                    type="text"
+                    className="form-input"
+                    value={pilotForm.canales}
+                    onChange={(e) => setPilotForm((p) => ({ ...p, canales: e.target.value }))}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="pilot-presupuesto" className="form-label">
+                    Presupuesto estimado (USD)
+                  </label>
+                  <input
+                    id="pilot-presupuesto"
+                    type="number"
+                    min="0"
+                    className="form-input"
+                    placeholder="Ej. 1200"
+                    value={pilotForm.presupuesto}
+                    onChange={(e) => setPilotForm((p) => ({ ...p, presupuesto: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-pill"
+                style={{ justifySelf: 'start' }}
+                disabled={pilotLoading}
+              >
+                <Sparkles size={15} />
+                {pilotLoading ? 'Generando piloto visual...' : 'Generar Piloto Visual'}
+              </button>
+            </form>
+
+            {pilotDraft && (
+              <div className="pilot-preview-wrap">
+                <div className="pilot-preview-grid">
+                  {/* Mockup visual de la pieza de campaña */}
+                  <div className="pilot-mockup-card">
+                    <div className="pilot-mockup-bar">
+                      <span>{pilotDraft.pieza_visual?.formato || 'PIEZA EDITORIAL'}</span>
+                      <span className="confirm-volt-dot" aria-hidden="true" />
+                    </div>
+                    <h3 className="pilot-mockup-title">
+                      {pilotDraft.pieza_visual?.titular_principal}
+                    </h3>
+                    <p className="pilot-mockup-sub">{pilotDraft.pieza_visual?.subtitular}</p>
+
+                    <div className="audience-pills" style={{ marginBottom: 14 }}>
+                      {(pilotDraft.resumen_piloto?.canales_recomendados || []).map((ch) => (
+                        <span key={ch} className="pill" style={{ color: '#151519' }}>
+                          {ch}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="pilot-cta-mock">
+                      {pilotDraft.pieza_visual?.cta || 'Explorar'}
+                    </div>
+
+                    <div className="pilot-copy-box">
+                      <div className="login-roles-label">COPY SUGERIDO PARA REDES</div>
+                      <p className="stitch-text-light">{pilotDraft.pieza_visual?.copy_redes}</p>
+                    </div>
+
+                    <div className="pilot-swatches">
+                      {(pilotDraft.pieza_visual?.paleta_colores || []).map((hex, i) => (
+                        <span key={i} className="pilot-swatch-item">
+                          <span
+                            className="pilot-swatch-dot"
+                            style={{ backgroundColor: hex }}
+                            aria-hidden="true"
+                          />
+                          {hex}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Derecha: KPIs proyectados + Timeline + Consultas GEO */}
+                  <div className="pilot-details-col">
+                    <div>
+                      <div className="card-step">Metas KPI proyectadas</div>
+                      <div className="pilot-kpi-grid">
+                        {(pilotDraft.metas_proyectadas || []).map((g, i) => (
+                          <div key={i} className="pilot-kpi-mini">
+                            <span className="mono-cell">{g.nombre_kpi}</span>
+                            <strong>
+                              {g.valor_objetivo} {g.unidad}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="card-step">Cronograma visual de tareas</div>
+                      <ol className="pilot-timeline">
+                        {(pilotDraft.cronograma_tareas || []).map((t, i) => (
+                          <li key={i} className="pilot-timeline-item">
+                            <span className="status-pill status-pill-lilac">
+                              Día {t.dias_desde_inicio}
+                            </span>
+                            <div>
+                              <strong>{t.titulo}</strong>
+                              {t.descripcion && <p className="hero-note">{t.descripcion}</p>}
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div>
+                      <div className="card-step">Consultas GEO iniciales</div>
+                      <ul className="dash-context-list">
+                        {(pilotDraft.consultas_geo_iniciales || []).map((q, i) => (
+                          <li key={i}>
+                            <strong>“{q.prompt_texto}”</strong>
+                            <span className="hero-note">{q.plataforma_objetivo}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pilot-commit-bar">
+                  <span className="hero-note">
+                    Revisión humana requerida · Se creará la campaña con sus metas, tareas y
+                    consultas GEO en una sola transacción.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-volt btn-pill"
+                    disabled={pilotSaving}
+                    onClick={handleCommitPilot}
+                  >
+                    {pilotSaving
+                      ? 'Guardando en Base de Datos...'
+                      : 'Guardar Piloto en Base de Datos'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         {/* Formulario desplegable + Nueva campaña */}

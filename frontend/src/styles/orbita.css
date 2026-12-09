@@ -2958,6 +2958,165 @@ img {
   border-radius: 10px;
 }
 
+/* Visual Campaign Pilot Builder */
+.pilot-builder-panel {
+  background: var(--surface-low);
+  border: 2px solid var(--tinta-oscura);
+  margin-bottom: 24px;
+}
+
+.pilot-preview-wrap {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1.5px solid var(--outline-variant);
+}
+
+.pilot-preview-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.pilot-mockup-card {
+  background: var(--verde-esmeralda);
+  color: var(--papel-calido);
+  border: 2px solid var(--tinta-oscura);
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pilot-mockup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--lila-suave);
+  letter-spacing: 0.06em;
+}
+
+.pilot-mockup-title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  line-height: 1.15;
+  color: var(--papel-calido);
+}
+
+.pilot-mockup-sub {
+  font-size: 0.92rem;
+  color: rgba(245, 240, 230, 0.88);
+}
+
+.pilot-cta-mock {
+  align-self: flex-start;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--amarillo-voltio);
+  color: var(--tinta-oscura);
+  border: 1.5px solid var(--tinta-oscura);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.pilot-copy-box {
+  background: rgba(21, 21, 25, 0.4);
+  border: 1px solid rgba(245, 240, 230, 0.2);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.pilot-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pilot-swatch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  background: rgba(245, 240, 230, 0.12);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.pilot-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid var(--papel-calido);
+}
+
+.pilot-details-col {
+  display: grid;
+  gap: 18px;
+  background: var(--papel-calido);
+  border: 1px solid var(--outline-variant);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.pilot-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.pilot-kpi-mini {
+  background: var(--surface-low);
+  border: 1px solid var(--outline-variant);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pilot-timeline {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.pilot-timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface-low);
+  border-radius: 8px;
+}
+
+.pilot-commit-bar {
+  margin-top: 18px;
+  padding: 14px 18px;
+  background: var(--tinta-oscura);
+  color: var(--papel-calido);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pilot-commit-bar .hero-note {
+  color: rgba(245, 240, 230, 0.8);
+}
+
+@media (max-width: 900px) {
+  .pilot-preview-grid,
+  .pilot-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .grid-3,

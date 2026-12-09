@@ -7,6 +7,7 @@ const mentionsEvidenceAgent = require('../services/agents/mentionsEvidenceAgent'
 const campaignMonitorAgent = require('../services/agents/campaignMonitorAgent');
 const strategyAdvisorAgent = require('../services/agents/strategyAdvisorAgent');
 const teamSupervisionAgent = require('../services/agents/teamSupervisionAgent');
+const campaignPilotAgent = require('../services/agents/campaignPilotAgent');
 
 const AGENT_CATALOG = [
   { id: 'market_trends', nombre: 'Investigador de mercado y tendencias', endpoint: 'POST /api/agents/market-trends' },
@@ -140,6 +141,25 @@ async function runTeamSupervision(req, res, next) {
   }
 }
 
+async function runCampaignPilot(req, res, next) {
+  try {
+    const result = await campaignPilotAgent.runCampaignPilot({
+      organizacionId: orgId(req),
+      usuarioId: req.user.sub,
+      nombre: req.body.nombre,
+      objetivo: req.body.objetivo,
+      audiencia: req.body.audiencia,
+      presupuesto: req.body.presupuesto ?? null,
+      canales: req.body.canales || [],
+      duracion_dias: req.body.duracion_dias || 30,
+      marca_o_producto: req.body.marca_o_producto || '',
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listAgents,
   listExecutions,
@@ -151,4 +171,5 @@ module.exports = {
   runCampaignMonitor,
   runStrategyAdvisor,
   runTeamSupervision,
+  runCampaignPilot,
 };

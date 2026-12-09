@@ -94,4 +94,17 @@ router.post(
   agentController.runTeamSupervision
 );
 
+router.post(
+  '/campaign-pilot',
+  authJwt,
+  requireOrgMembership,
+  requireRole(...AGENT_RUN_ROLES),
+  validateBody([
+    { field: 'nombre', required: true, type: 'string', minLength: 2, maxLength: 180 },
+    { field: 'objetivo', required: true, type: 'string', minLength: 3 },
+    { field: 'audiencia', required: true, type: 'string', minLength: 2 },
+  ]),
+  agentController.runCampaignPilot
+);
+
 module.exports = router;

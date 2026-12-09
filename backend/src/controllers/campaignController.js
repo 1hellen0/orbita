@@ -160,6 +160,19 @@ async function getTeamWorkload(req, res, next) {
   }
 }
 
+async function commitPilot(req, res, next) {
+  try {
+    const result = await campaignService.commitPilot({
+      organizacionId: orgId(req),
+      creadaPor: req.user.sub,
+      ...req.body,
+    });
+    return res.status(201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -175,4 +188,5 @@ module.exports = {
   listAlerts,
   updateAlertStatus,
   getTeamWorkload,
+  commitPilot,
 };
