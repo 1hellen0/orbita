@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { env } = require('../config/env');
 const authModel = require('../models/authModel');
+const { hashToken } = require('../middlewares/authJwt');
 
 const BCRYPT_ROUNDS = 10;
 const LEGAL_DOC_VERSION = 'v1.0';
@@ -157,9 +158,28 @@ async function getProfile(usuarioId) {
   return { usuario, membresias };
 }
 
+async function logout({ token, user }) {
+  if (!token || !user || !user.sub) {
+    throw createHttpError(401, 'Token de autenticación requerido.');
+  }
+  const tokenHash = hashToken(token);
+  const expiresAt = user.exp
+    ? new Date(user.exp * 1000).toISOString()
+    : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+
+  await authModel.revokeToken({
+    tokenHash,
+    usuarioId: user.sub,
+    expiresAt,
+  });
+
+  return { message: 'Sesión cerrada correctamente' };
+}
+
 module.exports = {
   register,
   login,
   getProfile,
+  logout,
   LEGAL_DOC_VERSION,
 };

@@ -91,6 +91,28 @@ async function recordAuditEvent(
   return result.rows[0];
 }
 
+async function revokeToken({ tokenHash, usuarioId, expiresAt }, client = db) {
+  const result = await client.query(
+    `INSERT INTO tokens_revocados (token_hash, usuario_id, expires_at)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (token_hash) DO NOTHING
+     RETURNING id, token_hash, usuario_id, expires_at, created_at`,
+    [tokenHash, usuarioId, expiresAt]
+  );
+  return result.rows[0] || null;
+}
+
+async function isTokenRevoked(tokenHash, client = db) {
+  const result = await client.query(
+    `SELECT 1
+     FROM tokens_revocados
+     WHERE token_hash = $1 AND expires_at > now()
+     LIMIT 1`,
+    [tokenHash]
+  );
+  return Boolean(result && result.rows && result.rows.length > 0);
+}
+
 module.exports = {
   findUserByEmail,
   findUserById,
@@ -100,4 +122,6 @@ module.exports = {
   findActiveMembershipsByUser,
   recordDocumentAcceptance,
   recordAuditEvent,
+  revokeToken,
+  isTokenRevoked,
 };

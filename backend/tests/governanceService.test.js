@@ -102,6 +102,7 @@ describe('governanceService y rutas de gobernanza', () => {
       .set('Authorization', `Bearer ${analistaToken}`);
     expect(resDenied.status).toBe(403);
 
+    db.query.mockResolvedValueOnce({ rows: [] });
     db.query.mockResolvedValueOnce({
       rows: [{ id: 'm-au', organizacion_id: orgId, usuario_id: '20000000-0000-4000-8000-000000000022', rol: 'auditor', activo: true }],
     });
