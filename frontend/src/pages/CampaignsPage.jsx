@@ -15,6 +15,8 @@ import {
   Shield,
   X,
   Download,
+  Bookmark,
+  Globe,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import PilotAdGraphic from '../components/PilotAdGraphic';
@@ -113,6 +115,7 @@ export default function CampaignsPage() {
   const [pilotDraft, setPilotDraft] = useState(null);
   const [pilotLoading, setPilotLoading] = useState(false);
   const [pilotSaving, setPilotSaving] = useState(false);
+  const [activeChannelPreview, setActiveChannelPreview] = useState('instagram');
   const pilotSvgRef = useRef(null);
 
   const loadCampaigns = async () => {
@@ -423,7 +426,16 @@ export default function CampaignsPage() {
       }
 
       const res = await agentsApi.generateCampaignPilot(payload);
-      setPilotDraft(res?.resultado || res);
+      const draft = res?.resultado || res;
+      setPilotDraft(draft);
+      const firstChannel = String(draft?.resumen_piloto?.canales_recomendados?.[0] || '').toLowerCase();
+      if (firstChannel.includes('facebook')) {
+        setActiveChannelPreview('facebook');
+      } else if (firstChannel.includes('web') || firstChannel.includes('blog') || firstChannel.includes('landing')) {
+        setActiveChannelPreview('web');
+      } else {
+        setActiveChannelPreview('instagram');
+      }
     } catch (err) {
       setError(
         err.message ||
@@ -746,10 +758,10 @@ export default function CampaignsPage() {
             {pilotDraft && (
               <div className="pilot-preview-wrap">
                 <div className="pilot-preview-grid">
-                  {/* Mockup visual SVG de la pieza de campaña + descarga PNG */}
+                  {/* Mockup visual interactivo por canal (Instagram, Facebook, Página Web) + descarga PNG */}
                   <div className="pilot-mockup-card">
                     <div className="pilot-mockup-bar">
-                      <span>{pilotDraft.pieza_visual?.formato || 'Post IG 4:5'}</span>
+                      <span>VISTA PREVIA POR CANAL</span>
                       <button
                         type="button"
                         className="btn btn-volt btn-pill"
@@ -760,22 +772,139 @@ export default function CampaignsPage() {
                       </button>
                     </div>
 
-                    <div className="pilot-svg-frame">
-                      <PilotAdGraphic ref={pilotSvgRef} pieza={pilotDraft.pieza_visual} />
-                    </div>
-
-                    <div className="audience-pills" style={{ marginTop: 4 }}>
-                      {(pilotDraft.resumen_piloto?.canales_recomendados || []).map((ch) => (
-                        <span key={ch} className="pill" style={{ color: '#151519' }}>
-                          {ch}
-                        </span>
+                    <div className="pilot-channel-tabs" role="tablist" aria-label="Canales de vista previa">
+                      {[
+                        { key: 'instagram', label: 'Instagram' },
+                        { key: 'facebook', label: 'Facebook' },
+                        { key: 'web', label: 'Página Web' },
+                      ].map((ch) => (
+                        <button
+                          key={ch.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeChannelPreview === ch.key}
+                          className={`pilot-channel-tab ${activeChannelPreview === ch.key ? 'active' : ''}`}
+                          onClick={() => setActiveChannelPreview(ch.key)}
+                        >
+                          {ch.label}
+                        </button>
                       ))}
                     </div>
 
-                    <div className="pilot-copy-box">
-                      <div className="login-roles-label">COPY SUGERIDO PARA REDES</div>
-                      <p className="stitch-text-light">{pilotDraft.pieza_visual?.copy_redes}</p>
-                    </div>
+                    {(() => {
+                      const pv = pilotDraft.pieza_visual || {};
+                      const brandName = pv.marca_visible || 'Órbita';
+                      const brandInitial = brandName.trim().charAt(0).toUpperCase() || 'O';
+                      const brandSlug =
+                        brandName
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '')
+                          .slice(0, 24) || 'orbita';
+
+                      if (activeChannelPreview === 'instagram') {
+                        return (
+                          <div className="channel-mock-frame channel-mock-ig">
+                            <div className="channel-mock-head">
+                              <div className="channel-mock-user">
+                                <span className="channel-mock-avatar">{brandInitial}</span>
+                                <div>
+                                  <strong>{brandName}</strong>
+                                  <span>Publicidad</span>
+                                </div>
+                              </div>
+                              <span className="channel-mock-dots" aria-hidden="true">•••</span>
+                            </div>
+
+                            <div className="pilot-svg-frame" style={{ padding: 0, background: 'transparent' }}>
+                              <PilotAdGraphic
+                                ref={pilotSvgRef}
+                                pieza={pv}
+                                formatoOverride="Post IG 4:5"
+                              />
+                            </div>
+
+                            <div className="channel-ig-cta-bar">
+                              <span>{pv.cta || 'Explorar propuesta'}</span>
+                              <span>›</span>
+                            </div>
+
+                            <div className="channel-ig-actions">
+                              <span>♡ &nbsp; 💬 &nbsp; ✈️</span>
+                              <Bookmark size={16} />
+                            </div>
+
+                            <div className="channel-mock-caption">
+                              <strong>{brandName}</strong> {pv.copy_redes}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      if (activeChannelPreview === 'facebook') {
+                        return (
+                          <div className="channel-mock-frame channel-mock-fb">
+                            <div className="channel-mock-head">
+                              <div className="channel-mock-user">
+                                <span className="channel-mock-avatar fb">{brandInitial}</span>
+                                <div>
+                                  <strong>{brandName}</strong>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                    Publicidad · <Globe size={11} />
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="channel-mock-dots" aria-hidden="true">•••</span>
+                            </div>
+
+                            <p className="channel-fb-copy">{pv.copy_redes}</p>
+
+                            <div className="pilot-svg-frame" style={{ padding: 0, background: 'transparent' }}>
+                              <PilotAdGraphic
+                                ref={pilotSvgRef}
+                                pieza={pv}
+                                formatoOverride="Banner Web 16:9"
+                              />
+                            </div>
+
+                            <div className="channel-fb-linkbar">
+                              <div>
+                                <div className="channel-fb-domain">{brandSlug}.com</div>
+                                <strong className="channel-fb-title">{pv.titular_principal}</strong>
+                              </div>
+                              <span className="channel-fb-cta">{pv.cta || 'Ver más'}</span>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="channel-mock-frame channel-mock-web">
+                          <div className="channel-web-chrome">
+                            <div className="channel-web-dots" aria-hidden="true">
+                              <span />
+                              <span />
+                              <span />
+                            </div>
+                            <div className="channel-web-url">
+                              https://www.{brandSlug}.com/campana
+                            </div>
+                          </div>
+
+                          <div className="channel-web-nav">
+                            <strong>{brandName}</strong>
+                            <span>Inicio · Ofertas · Contacto</span>
+                          </div>
+
+                          <div className="pilot-svg-frame" style={{ padding: 0, background: 'transparent' }}>
+                            <PilotAdGraphic
+                              ref={pilotSvgRef}
+                              pieza={pv}
+                              formatoOverride="Banner Web 16:9"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="pilot-swatches">
                       {(pilotDraft.pieza_visual?.paleta_colores || []).map((hex, i) => (
