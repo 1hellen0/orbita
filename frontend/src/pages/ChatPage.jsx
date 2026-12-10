@@ -53,6 +53,28 @@ function formatContextEntry(item) {
   return { label: String(item) };
 }
 
+// Texto seguro para mostrar: nunca "[object Object]".
+function toDisplayText(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(toDisplayText).filter(Boolean).join('\n');
+  if (typeof value === 'object') {
+    for (const key of ['texto', 'text', 'resumen', 'descripcion', 'titulo']) {
+      if (value[key] !== undefined) {
+        const t = toDisplayText(value[key]);
+        if (t) return t;
+      }
+    }
+    try {
+      return JSON.stringify(value);
+    } catch (_e) {
+      return '';
+    }
+  }
+  return '';
+}
+
 function normalizeContextItems(rawContext) {
   if (!rawContext) return [];
   let ctx = rawContext;
@@ -238,56 +260,32 @@ export default function ChatPage() {
 
     try {
       if (mode === 'market' && canUseAgents) {
-        // Agente 1 (Market Research + Tavily)
-        const userBubble = {
-          id: `local-u-${Date.now()}`,
-          rol: 'usuario',
-          contenido: text,
-        };
-        setMessages((prev) => [...prev, userBubble]);
+        // Buscar en internet: Tavily + síntesis de IA. Pregunta y respuesta quedan en la conversación
+        // (mensajes_chat) y el resultado en ejecuciones_ia.resultado_json.
         setInput('');
+        let convId = activeConvId;
+        let conversacionNueva = null;
+        if (!convId) {
+          const createdRes = await conversationsApi.create({ titulo: text.slice(0, 60) });
+          conversacionNueva = createdRes?.conversacion || createdRes;
+          convId = conversacionNueva?.id || null;
+        }
+        if (!convId) {
+          throw new Error('No se pudo inicializar la conversación.');
+        }
 
-        const res = await agentsApi.runAgent('market-trends', {
-          sector: text,
-          tema: text,
-          ...(selectedCampaignId ? { campana_id: selectedCampaignId } : {}),
+        await agentsApi.runAgent('market-trends', {
+          pregunta: text,
+          conversacion_id: convId,
         });
 
-        const resultado = res?.resultado || res;
-        const interp = res?.interpretacion_ia || resultado?.interpretacion_ia || resultado;
-        let summary =
-          interp?.resumen ||
-          resultado?.resumen ||
-          resultado?.conclusiones ||
-          (typeof interp === 'string' ? interp : '');
-
-        if (Array.isArray(interp?.tendencias) && interp.tendencias.length > 0) {
-          const bullets = interp.tendencias
-            .map((t) => `• ${t.titulo || 'Tendencia'}: ${t.evidencia || ''}${t.url_fuente ? ` (${t.url_fuente})` : ''}`)
-            .join('\n');
-          summary = summary ? `${summary}\n\n${bullets}` : bullets;
+        if (conversacionNueva?.id) {
+          setConversations((prev) => [conversacionNueva, ...prev]);
         }
-        if (!summary) {
-          summary = typeof resultado === 'string' ? resultado : 'Análisis de mercado completado.';
-        }
-
-        const fuentes =
-          res?.fuentes_observadas ||
-          resultado?.fuentes_observadas ||
-          resultado?.fuentes ||
-          resultado?.urls ||
-          [];
-
-        const assistantBubble = {
-          id: `local-a-${Date.now()}`,
-          rol: 'asistente',
-          contenido: summary,
-          contexto_utilizado:
-            Array.isArray(fuentes) && fuentes.length > 0
-              ? fuentes
-              : ['Investigación de mercado (Agente 1 + Tavily)'],
-        };
-        setMessages((prev) => [...prev, assistantBubble]);
+        setActiveConvId(convId);
+        const refreshed = await conversationsApi.listMessages(convId);
+        const list = Array.isArray(refreshed) ? refreshed : refreshed?.mensajes || refreshed?.items || [];
+        setMessages(list);
       } else {
         // Chat histórico (Agente 7)
         let convId = activeConvId;
@@ -537,11 +535,17 @@ export default function ChatPage() {
                   }
 
                   const ctxList = normalizeContextItems(msg.contexto_utilizado);
+                  const fuentesWeb = ctxList.filter((c) => c.url);
+                  const origenLabel = fuentesWeb.length > 0 ? 'Búsqueda en internet' : 'Datos de ÓRBITA';
+                  const textoRespuesta = toDisplayText(msg.contenido) || 'Sin respuesta registrada.';
 
                   return (
                     <div key={msg.id || idx} className="chat-bubble-assistant">
                       <div className="chat-assistant-context">
                         <div className="card-step">Hallazgos / Contexto utilizado</div>
+                        <span className="pill" style={{ marginBottom: 8 }}>
+                          {origenLabel}
+                        </span>
                         {ctxList.length > 0 ? (
                           <div className="audience-pills">
                             {ctxList.map((c, i) =>
@@ -576,8 +580,22 @@ export default function ChatPage() {
                           <span className="login-roles-label">CONCLUSIONES DE ÓRBITA (IA)</span>
                         </div>
                         <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
-                          {msg.contenido}
+                          {textoRespuesta}
                         </p>
+                        {fuentesWeb.length > 0 && (
+                          <div className="chat-sources-list">
+                            <span className="card-step">Fuentes</span>
+                            <ul style={{ paddingLeft: 18, marginTop: 6 }}>
+                              {fuentesWeb.map((c, i) => (
+                                <li key={i} style={{ marginBottom: 4 }}>
+                                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="stitch-link-light">
+                                    {c.label}
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                         {canUseAgents && (
                           <div className="ia-workflow-actions">
                             {canSaveReport && (
@@ -694,16 +712,23 @@ export default function ChatPage() {
                       className={`chat-mode-btn ${mode === 'chat' ? 'active' : ''}`}
                       onClick={() => setMode('chat')}
                     >
-                      Chat histórico (Agente 7)
+                      Mis campañas y datos
                     </button>
                     <button
                       type="button"
                       className={`chat-mode-btn ${mode === 'market' ? 'active' : ''}`}
                       onClick={() => setMode('market')}
                     >
-                      Investigar mercado (Agente 1 + Tavily)
+                      Buscar en internet
                     </button>
                   </div>
+                )}
+                {canUseAgents && (
+                  <p className="card-text" style={{ fontSize: '0.84rem', margin: '6px 0 0' }}>
+                    {mode === 'market'
+                      ? 'Busca en la web en tiempo real marcas, campañas y tendencias.'
+                      : 'Consulta solo tus campañas, metas y tareas en ÓRBITA.'}
+                  </p>
                 )}
 
                 <form className="chat-input-row" onSubmit={handleSend}>
@@ -712,8 +737,8 @@ export default function ChatPage() {
                     className="form-input"
                     placeholder={
                       mode === 'market'
-                        ? 'Ej. Tendencias de turismo sostenible en Costa Rica 2026...'
-                        : 'Pregunta sobre tus campañas, metas o hallazgos...'
+                        ? 'Ej: ¿Qué campaña de iPhone tiene iShop en su web?'
+                        : 'Ej: ¿Cómo van las metas de mi campaña activa?'
                     }
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
