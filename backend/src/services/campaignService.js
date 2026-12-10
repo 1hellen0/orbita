@@ -238,6 +238,9 @@ async function commitPilot({
   metas_proyectadas = [],
   cronograma_tareas = [],
   consultas_geo_iniciales = [],
+  canales = [],
+  pieza_visual = null,
+  resumen_piloto = null,
 }) {
   return campaignModel.commitPilotTransaction({
     organizacionId,
@@ -253,6 +256,9 @@ async function commitPilot({
     goalsInput: metas_proyectadas,
     tasksInput: cronograma_tareas,
     geoQueriesInput: consultas_geo_iniciales,
+    canalesInput: Array.isArray(canales) ? canales : [],
+    piezaVisualInput: pieza_visual,
+    resumenPilotoInput: resumen_piloto,
   });
 }
 

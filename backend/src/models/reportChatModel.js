@@ -56,7 +56,7 @@ async function listMessages(organizacionId, conversacionId) {
 async function listReports(organizacionId) {
   const result = await db.query(
     `SELECT id, organizacion_id, creado_por, campana_id, busqueda_competencia_id,
-            conversacion_id, tipo, titulo, ruta_storage, formato, generado_en
+            conversacion_id, tipo, titulo, ruta_storage, formato, resumen, generado_en
      FROM informes
      WHERE organizacion_id = $1
      ORDER BY generado_en DESC`,
@@ -75,15 +75,16 @@ async function createReport({
   titulo,
   rutaStorage,
   formato = 'pdf',
+  resumen = null,
 }) {
   const result = await db.query(
     `INSERT INTO informes (
        organizacion_id, creado_por, campana_id, busqueda_competencia_id,
-       conversacion_id, tipo, titulo, ruta_storage, formato
+       conversacion_id, tipo, titulo, ruta_storage, formato, resumen
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING id, organizacion_id, creado_por, campana_id, busqueda_competencia_id,
-               conversacion_id, tipo, titulo, ruta_storage, formato, generado_en`,
+               conversacion_id, tipo, titulo, ruta_storage, formato, resumen, generado_en`,
     [
       organizacionId,
       creadoPor,
@@ -94,6 +95,7 @@ async function createReport({
       titulo.trim(),
       rutaStorage.trim(),
       formato,
+      resumen,
     ]
   );
   return result.rows[0];

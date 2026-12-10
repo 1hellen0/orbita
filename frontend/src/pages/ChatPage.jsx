@@ -261,14 +261,20 @@ export default function ChatPage() {
 
   const handleSaveReport = async (msg) => {
     if (!canUseAgents || savingReportId) return;
+    if (!activeConvId) {
+      setError('Abre una conversación antes de guardar un informe.');
+      return;
+    }
     setSavingReportId(msg.id);
     setError('');
     setInfoNotice('');
     try {
+      // El esquema exige tipo 'analisis_chat' con conversacion_id y sin campana_id.
       await reportsApi.create({
+        tipo: 'analisis_chat',
         titulo: `Informe desde chat · ${new Date().toLocaleDateString('es-CR')}`,
         resumen: msg.contenido,
-        ...(selectedCampaignId ? { campana_id: selectedCampaignId } : {}),
+        conversacion_id: activeConvId,
       });
       setInfoNotice('Conclusión guardada correctamente en Informes (/historial).');
     } catch (err) {

@@ -58,7 +58,8 @@ router.post(
   validateBody([
     { field: 'tipo', required: true, enumValues: REPORT_TYPES },
     { field: 'titulo', required: true, type: 'string', minLength: 2, maxLength: 200 },
-    { field: 'ruta_storage', required: true, type: 'string', maxLength: 1000 },
+    { field: 'ruta_storage', required: false, type: 'string', maxLength: 1000 },
+    { field: 'resumen', required: false, type: 'string', maxLength: 20000 },
     { field: 'campana_id', required: false, type: 'uuid' },
     { field: 'busqueda_competencia_id', required: false, type: 'uuid' },
     { field: 'conversacion_id', required: false, type: 'uuid' },
