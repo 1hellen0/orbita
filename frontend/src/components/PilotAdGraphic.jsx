@@ -33,15 +33,16 @@ function getDimensions(formato) {
   return { w: 720, h: 900, mode: 'post' };
 }
 
-const PilotAdGraphic = forwardRef(function PilotAdGraphic({ pieza }, ref) {
-  const { w, h, mode } = getDimensions(pieza?.formato);
+const PilotAdGraphic = forwardRef(function PilotAdGraphic({ pieza, formatoOverride }, ref) {
+  const effectiveFormato = formatoOverride || pieza?.formato || 'Post IG 4:5';
+  const { w, h, mode } = getDimensions(effectiveFormato);
   const palette = Array.isArray(pieza?.paleta_colores) ? pieza.paleta_colores : [];
   const primary = /^#[0-9a-fA-F]{6}$/.test(palette[0] || '') ? palette[0] : '#06392C';
   const secondary = /^#[0-9a-fA-F]{6}$/.test(palette[1] || '') ? palette[1] : '#CD9BFF';
   const accent = /^#[0-9a-fA-F]{6}$/.test(palette[2] || '') ? palette[2] : '#E6FF3A';
 
   const brand = String(pieza?.marca_visible || 'ÓRBITA').trim().slice(0, 36);
-  const formatoLabel = String(pieza?.formato || 'Post IG 4:5').trim();
+  const formatoLabel = String(effectiveFormato).trim();
   const badge = String(pieza?.badge_oferta || '').trim().slice(0, 34);
   const headlineLines = wrapLines(
     pieza?.titular_principal || 'Campaña Piloto',
