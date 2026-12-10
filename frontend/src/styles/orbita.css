@@ -3181,6 +3181,213 @@ img {
   filter: brightness(0.95);
 }
 
+.pilot-channel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pilot-channel-tab {
+  border: 1.5px solid rgba(245, 240, 230, 0.35);
+  background: rgba(245, 240, 230, 0.08);
+  color: var(--papel-calido);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pilot-channel-tab:hover {
+  background: rgba(245, 240, 230, 0.18);
+}
+
+.pilot-channel-tab.active {
+  background: var(--amarillo-voltio);
+  color: var(--tinta-oscura);
+  border-color: var(--tinta-oscura);
+}
+
+.channel-mock-frame {
+  background: #ffffff;
+  color: var(--tinta-oscura);
+  border: 2px solid var(--tinta-oscura);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.channel-mock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.channel-mock-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.channel-mock-user strong {
+  display: block;
+  font-size: 0.84rem;
+  line-height: 1.2;
+}
+
+.channel-mock-user span {
+  display: block;
+  font-size: 0.72rem;
+  color: #5b5b62;
+}
+
+.channel-mock-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--verde-esmeralda);
+  color: var(--papel-calido);
+  font-weight: 700;
+  font-size: 0.84rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.channel-mock-avatar.fb {
+  background: #1877f2;
+  color: #ffffff;
+}
+
+.channel-mock-dots {
+  font-size: 0.78rem;
+  color: #5b5b62;
+  letter-spacing: 0.08em;
+}
+
+.channel-ig-cta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  background: var(--verde-esmeralda);
+  color: var(--papel-calido);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.channel-ig-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 4px;
+  font-size: 0.95rem;
+}
+
+.channel-mock-caption {
+  padding: 4px 14px 14px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #1c1c21;
+}
+
+.channel-fb-copy {
+  padding: 10px 14px;
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #1c1c21;
+}
+
+.channel-fb-linkbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f0f2f5;
+  border-top: 1px solid #e1e4e8;
+}
+
+.channel-fb-domain {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: #65676b;
+}
+
+.channel-fb-title {
+  font-size: 0.86rem;
+  color: #1c1c21;
+  display: block;
+}
+
+.channel-fb-cta {
+  flex-shrink: 0;
+  background: #e4e6eb;
+  color: #050505;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 7px 12px;
+  border-radius: 6px;
+}
+
+.channel-web-chrome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--tinta-oscura);
+}
+
+.channel-web-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.channel-web-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--tinta-oscura);
+  opacity: 0.45;
+}
+
+.channel-web-url {
+  flex: 1;
+  background: #ffffff;
+  border: 1px solid var(--outline-variant);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #47464b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-web-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  background: var(--papel-calido);
+  border-bottom: 1px solid var(--outline-variant);
+  font-size: 0.8rem;
+}
+
+.channel-web-nav span {
+  font-size: 0.72rem;
+  color: #47464b;
+}
+
 @media (max-width: 900px) {
   .pilot-preview-grid,
   .pilot-kpi-grid {
