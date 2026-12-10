@@ -23,6 +23,86 @@ const SUGGESTED_PROMPTS = [
   'Resume los hallazgos disponibles con sus fuentes para compartir con el equipo.',
 ];
 
+function formatContextEntry(item) {
+  if (item == null) return null;
+  if (typeof item === 'string') {
+    const trimmed = item.trim();
+    return trimmed ? { label: trimmed } : null;
+  }
+  if (typeof item === 'object') {
+    const label =
+      item.titulo ||
+      item.nombre ||
+      item.resumen_observado ||
+      item.resumen ||
+      item.texto ||
+      item.evidencia ||
+      item.url_fuente ||
+      item.url ||
+      null;
+    const url = item.url_fuente || item.url || null;
+    if (label) {
+      const suffix = item.estado ? ` (${item.estado})` : '';
+      return { label: `${label}${suffix}`, url };
+    }
+    const pairs = Object.entries(item)
+      .filter(([, v]) => v != null && typeof v !== 'object')
+      .map(([k, v]) => `${k}: ${v}`);
+    return pairs.length > 0 ? { label: pairs.join(' · '), url } : null;
+  }
+  return { label: String(item) };
+}
+
+function normalizeContextItems(rawContext) {
+  if (!rawContext) return [];
+  let ctx = rawContext;
+  if (typeof ctx === 'string') {
+    const trimmed = ctx.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        ctx = JSON.parse(trimmed);
+      } catch (_e) {
+        return [{ label: trimmed }];
+      }
+    } else {
+      return [{ label: trimmed }];
+    }
+  }
+
+  if (Array.isArray(ctx)) {
+    return ctx.map(formatContextEntry).filter(Boolean);
+  }
+
+  if (typeof ctx === 'object') {
+    const items = [];
+    if (Array.isArray(ctx.campanas_consultadas)) {
+      ctx.campanas_consultadas.forEach((c) => {
+        const formatted = formatContextEntry(c);
+        if (formatted) items.push({ ...formatted, label: `Campaña: ${formatted.label}` });
+      });
+    }
+    if (Array.isArray(ctx.hallazgos_consultados)) {
+      ctx.hallazgos_consultados.forEach((h) => {
+        const formatted = formatContextEntry(h);
+        if (formatted) items.push(formatted);
+      });
+    }
+    if (Array.isArray(ctx.fuentes_observadas)) {
+      ctx.fuentes_observadas.forEach((f) => {
+        const formatted = formatContextEntry(f);
+        if (formatted) items.push(formatted);
+      });
+    }
+    if (items.length > 0) return items;
+
+    const single = formatContextEntry(ctx);
+    return single ? [single] : [];
+  }
+
+  return [];
+}
+
 export default function ChatPage() {
   const { user } = useAuth();
   const isAuditor = user?.rol === 'auditor';
@@ -174,11 +254,29 @@ export default function ChatPage() {
         });
 
         const resultado = res?.resultado || res;
-        const summary =
+        const interp = res?.interpretacion_ia || resultado?.interpretacion_ia || resultado;
+        let summary =
+          interp?.resumen ||
           resultado?.resumen ||
           resultado?.conclusiones ||
-          (typeof resultado === 'string' ? resultado : JSON.stringify(resultado, null, 2));
-        const fuentes = resultado?.fuentes || resultado?.urls || [];
+          (typeof interp === 'string' ? interp : '');
+
+        if (Array.isArray(interp?.tendencias) && interp.tendencias.length > 0) {
+          const bullets = interp.tendencias
+            .map((t) => `• ${t.titulo || 'Tendencia'}: ${t.evidencia || ''}${t.url_fuente ? ` (${t.url_fuente})` : ''}`)
+            .join('\n');
+          summary = summary ? `${summary}\n\n${bullets}` : bullets;
+        }
+        if (!summary) {
+          summary = typeof resultado === 'string' ? resultado : 'Análisis de mercado completado.';
+        }
+
+        const fuentes =
+          res?.fuentes_observadas ||
+          resultado?.fuentes_observadas ||
+          resultado?.fuentes ||
+          resultado?.urls ||
+          [];
 
         const assistantBubble = {
           id: `local-a-${Date.now()}`,
@@ -438,11 +536,7 @@ export default function ChatPage() {
                     );
                   }
 
-                  const ctxList = Array.isArray(msg.contexto_utilizado)
-                    ? msg.contexto_utilizado
-                    : msg.contexto_utilizado
-                      ? [String(msg.contexto_utilizado)]
-                      : [];
+                  const ctxList = normalizeContextItems(msg.contexto_utilizado);
 
                   return (
                     <div key={msg.id || idx} className="chat-bubble-assistant">
@@ -450,11 +544,24 @@ export default function ChatPage() {
                         <div className="card-step">Hallazgos / Contexto utilizado</div>
                         {ctxList.length > 0 ? (
                           <div className="audience-pills">
-                            {ctxList.map((c, i) => (
-                              <span key={i} className="pill">
-                                {typeof c === 'string' ? c : JSON.stringify(c)}
-                              </span>
-                            ))}
+                            {ctxList.map((c, i) =>
+                              c.url ? (
+                                <a
+                                  key={i}
+                                  href={c.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="pill"
+                                  style={{ textDecoration: 'underline' }}
+                                >
+                                  {c.label}
+                                </a>
+                              ) : (
+                                <span key={i} className="pill">
+                                  {c.label}
+                                </span>
+                              )
+                            )}
                           </div>
                         ) : (
                           <p className="card-text" style={{ fontSize: '0.84rem' }}>
