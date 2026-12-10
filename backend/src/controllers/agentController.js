@@ -47,6 +47,7 @@ async function runMarketTrends(req, res, next) {
       organizacionId: orgId(req),
       usuarioId: req.user.sub,
       ...req.body,
+      conversacionId: req.body.conversacion_id || null,
     });
     return res.status(200).json(result);
   } catch (err) {

@@ -25,9 +25,14 @@ router.post(
   requireRole(...AGENT_RUN_ROLES),
   requireOrgMembership,
   validateBody([
-    { field: 'sector', required: true, type: 'string', minLength: 2 },
-    { field: 'mercado', required: false, type: 'string' },
-    { field: 'tema', required: false, type: 'string' },
+    { field: 'pregunta', required: false, type: 'string', maxLength: 500 },
+    { field: 'query', required: false, type: 'string', maxLength: 500 },
+    { field: 'consulta', required: false, type: 'string', maxLength: 500 },
+    { field: 'tema', required: false, type: 'string', maxLength: 500 },
+    { field: 'industria', required: false, type: 'string', maxLength: 500 },
+    { field: 'sector', required: false, type: 'string', maxLength: 500 },
+    { field: 'mercado', required: false, type: 'string', maxLength: 500 },
+    { field: 'conversacion_id', required: false, type: 'uuid' },
   ]),
   agentController.runMarketTrends
 );
