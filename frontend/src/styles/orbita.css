@@ -3139,6 +3139,48 @@ img {
   color: rgba(245, 240, 230, 0.8);
 }
 
+.pilot-context-field {
+  background: var(--papel-calido);
+  border: 1.5px solid var(--tinta-oscura);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.pilot-context-textarea {
+  resize: vertical;
+  min-height: 96px;
+  line-height: 1.5;
+}
+
+.pilot-svg-frame {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(21, 21, 25, 0.25);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.pilot-svg-canvas {
+  width: 100%;
+  max-height: 460px;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+}
+
+.btn-volt {
+  background: var(--amarillo-voltio);
+  color: var(--tinta-oscura);
+  border: 1.5px solid var(--tinta-oscura);
+  font-weight: 700;
+}
+
+.btn-volt:hover {
+  filter: brightness(0.95);
+}
+
 @media (max-width: 900px) {
   .pilot-preview-grid,
   .pilot-kpi-grid {

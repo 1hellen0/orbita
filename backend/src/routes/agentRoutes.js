@@ -105,10 +105,31 @@ router.post(
   requireOrgMembership,
   requireRole(...AGENT_RUN_ROLES),
   validateBody([
-    { field: 'nombre', required: true, type: 'string', minLength: 2, maxLength: 180 },
-    { field: 'objetivo', required: true, type: 'string', minLength: 3 },
-    { field: 'audiencia', required: true, type: 'string', minLength: 2 },
+    { field: 'contexto_texto', required: false, type: 'string', minLength: 10, maxLength: 15000 },
+    { field: 'nombre', required: false, type: 'string', minLength: 2, maxLength: 180 },
+    { field: 'objetivo', required: false, type: 'string', minLength: 3 },
+    { field: 'audiencia', required: false, type: 'string', minLength: 2 },
   ]),
+  (req, res, next) => {
+    const hasContext =
+      typeof req.body?.contexto_texto === 'string' && req.body.contexto_texto.trim().length >= 10;
+    const hasFields =
+      typeof req.body?.nombre === 'string' &&
+      req.body.nombre.trim().length >= 2 &&
+      typeof req.body?.objetivo === 'string' &&
+      req.body.objetivo.trim().length >= 3 &&
+      typeof req.body?.audiencia === 'string' &&
+      req.body.audiencia.trim().length >= 2;
+    if (!hasContext && !hasFields) {
+      return res.status(400).json({
+        error: 'Datos de entrada inválidos.',
+        details: [
+          "Debes enviar 'contexto_texto' (mínimo 10 caracteres) o completar 'nombre', 'objetivo' y 'audiencia'.",
+        ],
+      });
+    }
+    return next();
+  },
   agentController.runCampaignPilot
 );
 
