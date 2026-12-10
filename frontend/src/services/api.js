@@ -117,7 +117,6 @@ export const geoApi = {
   listQueries: () => api.get('/geo/queries'),
   createQuery: (payload) => api.post('/geo/queries', payload),
   listExecutions: () => api.get('/geo/executions'),
-  createExecution: (payload) => api.post('/geo/executions', payload),
   getEchoMap: () => api.get('/geo/echo-map'),
 };
 

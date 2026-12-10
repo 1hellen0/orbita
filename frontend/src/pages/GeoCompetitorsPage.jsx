@@ -352,7 +352,7 @@ export default function GeoCompetitorsPage() {
     setNotice('');
     try {
       await geoApi.createQuery({
-        texto_consulta: newQueryText.trim(),
+        texto: newQueryText.trim(),
         frecuencia: newQueryFreq,
       });
       setNewQueryText('');
