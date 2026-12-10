@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus,
@@ -14,8 +14,10 @@ import {
   SlidersHorizontal,
   Shield,
   X,
+  Download,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
+import PilotAdGraphic from '../components/PilotAdGraphic';
 import { useAuth } from '../context/AuthContext';
 import { campaignsApi, agentsApi } from '../services/api';
 
@@ -99,6 +101,7 @@ export default function CampaignsPage() {
   // Visual Campaign Pilot Builder state
   const [showPilotBuilder, setShowPilotBuilder] = useState(false);
   const [pilotForm, setPilotForm] = useState({
+    contexto_texto: '',
     nombre: '',
     objetivo: '',
     audiencia: '',
@@ -110,6 +113,7 @@ export default function CampaignsPage() {
   const [pilotDraft, setPilotDraft] = useState(null);
   const [pilotLoading, setPilotLoading] = useState(false);
   const [pilotSaving, setPilotSaving] = useState(false);
+  const pilotSvgRef = useRef(null);
 
   const loadCampaigns = async () => {
     setLoading(true);
@@ -403,15 +407,22 @@ export default function CampaignsPage() {
         .split(',')
         .map((c) => c.trim())
         .filter(Boolean);
-      const res = await agentsApi.generateCampaignPilot({
-        nombre: pilotForm.nombre.trim(),
-        objetivo: pilotForm.objetivo.trim(),
-        audiencia: pilotForm.audiencia.trim(),
-        marca_o_producto: pilotForm.marca_o_producto.trim(),
+      const payload = {
         canales: channelsArr,
         presupuesto: pilotForm.presupuesto ? Number(pilotForm.presupuesto) : null,
         duracion_dias: Number(pilotForm.duracion_dias) || 30,
-      });
+      };
+      if (pilotForm.contexto_texto.trim()) {
+        payload.contexto_texto = pilotForm.contexto_texto.trim();
+      }
+      if (pilotForm.nombre.trim()) payload.nombre = pilotForm.nombre.trim();
+      if (pilotForm.objetivo.trim()) payload.objetivo = pilotForm.objetivo.trim();
+      if (pilotForm.audiencia.trim()) payload.audiencia = pilotForm.audiencia.trim();
+      if (pilotForm.marca_o_producto.trim()) {
+        payload.marca_o_producto = pilotForm.marca_o_producto.trim();
+      }
+
+      const res = await agentsApi.generateCampaignPilot(payload);
       setPilotDraft(res?.resultado || res);
     } catch (err) {
       setError(
@@ -423,17 +434,70 @@ export default function CampaignsPage() {
     }
   };
 
+  const handleDownloadPilotPng = () => {
+    const svgEl = pilotSvgRef.current;
+    if (!svgEl) return;
+    const vb = svgEl.viewBox?.baseVal;
+    const width = vb?.width || 720;
+    const height = vb?.height || 900;
+    const serializer = new XMLSerializer();
+    const svgString = serializer.serializeToString(svgEl);
+    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((pngBlob) => {
+          if (pngBlob) {
+            const pngUrl = URL.createObjectURL(pngBlob);
+            const a = document.createElement('a');
+            const slug = (pilotDraft?.resumen_piloto?.titulo || 'piloto-orbita')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-|-$/g, '')
+              .slice(0, 48);
+            a.href = pngUrl;
+            a.download = `${slug || 'piloto-orbita'}.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(pngUrl);
+          }
+        }, 'image/png');
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setError('No se pudo exportar la imagen PNG desde el navegador.');
+    };
+    img.src = url;
+  };
+
   const handleCommitPilot = async () => {
     if (!canWrite || !pilotDraft || pilotSaving) return;
     setPilotSaving(true);
     setError('');
     setNotice('');
     try {
+      const effectiveTitle =
+        pilotDraft.resumen_piloto?.titulo || pilotForm.nombre.trim() || 'Piloto Visual Órbita';
+      const effectiveObj =
+        pilotForm.objetivo.trim() ||
+        pilotDraft.resumen_piloto?.propuesta_valor ||
+        'Campaña generada desde investigación IA';
+      const effectiveAudience = pilotForm.audiencia.trim() || 'Audiencia digital interesada';
       const res = await campaignsApi.commitPilot({
-        nombre: pilotDraft.resumen_piloto?.titulo || pilotForm.nombre.trim(),
-        objetivo: pilotForm.objetivo.trim(),
-        publico_objetivo: pilotForm.audiencia.trim(),
-        descripcion: pilotDraft.resumen_piloto?.propuesta_valor || pilotForm.objetivo.trim(),
+        nombre: effectiveTitle,
+        objetivo: effectiveObj,
+        publico_objetivo: effectiveAudience,
+        descripcion: pilotDraft.resumen_piloto?.propuesta_valor || effectiveObj,
         presupuesto: pilotForm.presupuesto ? Number(pilotForm.presupuesto) : null,
         metas_proyectadas: pilotDraft.metas_proyectadas || [],
         cronograma_tareas: pilotDraft.cronograma_tareas || [],
@@ -448,6 +512,7 @@ export default function CampaignsPage() {
       setShowPilotBuilder(false);
       setPilotDraft(null);
       setPilotForm({
+        contexto_texto: '',
         nombre: '',
         objetivo: '',
         audiencia: '',
@@ -552,15 +617,35 @@ export default function CampaignsPage() {
             </div>
 
             <form className="contact-form" onSubmit={handleGeneratePilot}>
+              <div className="form-field pilot-context-field">
+                <label htmlFor="pilot-contexto" className="form-label">
+                  Pega aquí el texto o investigación previa de la IA (opcional)
+                </label>
+                <textarea
+                  id="pilot-contexto"
+                  rows={4}
+                  className="form-input pilot-context-textarea"
+                  placeholder="Ej. Pega aquí el análisis o las ofertas encontradas en /chat (precios, cuotas, promociones, beneficios) y pulsa Generar Piloto Visual directamente..."
+                  value={pilotForm.contexto_texto}
+                  onChange={(e) =>
+                    setPilotForm((p) => ({ ...p, contexto_texto: e.target.value }))
+                  }
+                />
+                <span className="hero-note">
+                  Si pegas contexto aquí, los demás campos pasan a ser opcionales y la IA extraerá
+                  automáticamente ofertas, precios, titular y beneficios reales.
+                </span>
+              </div>
+
               <div className="form-row-2">
                 <div className="form-field">
                   <label htmlFor="pilot-nombre" className="form-label">
-                    Nombre de la campaña *
+                    Nombre de la campaña {pilotForm.contexto_texto.trim() ? '' : '*'}
                   </label>
                   <input
                     id="pilot-nombre"
                     type="text"
-                    required
+                    required={!pilotForm.contexto_texto.trim()}
                     minLength={2}
                     className="form-input"
                     placeholder="Ej. Temporada Verde 2026"
@@ -588,12 +673,12 @@ export default function CampaignsPage() {
               <div className="form-row-2">
                 <div className="form-field">
                   <label htmlFor="pilot-objetivo" className="form-label">
-                    Objetivo principal *
+                    Objetivo principal {pilotForm.contexto_texto.trim() ? '' : '*'}
                   </label>
                   <input
                     id="pilot-objetivo"
                     type="text"
-                    required
+                    required={!pilotForm.contexto_texto.trim()}
                     minLength={3}
                     className="form-input"
                     placeholder="Ej. Incrementar reservas directas en 25%"
@@ -603,12 +688,12 @@ export default function CampaignsPage() {
                 </div>
                 <div className="form-field">
                   <label htmlFor="pilot-audiencia" className="form-label">
-                    Audiencia objetivo *
+                    Audiencia objetivo {pilotForm.contexto_texto.trim() ? '' : '*'}
                   </label>
                   <input
                     id="pilot-audiencia"
                     type="text"
-                    required
+                    required={!pilotForm.contexto_texto.trim()}
                     minLength={2}
                     className="form-input"
                     placeholder="Ej. Viajeros conscientes en Costa Rica y EE. UU."
@@ -661,27 +746,30 @@ export default function CampaignsPage() {
             {pilotDraft && (
               <div className="pilot-preview-wrap">
                 <div className="pilot-preview-grid">
-                  {/* Mockup visual de la pieza de campaña */}
+                  {/* Mockup visual SVG de la pieza de campaña + descarga PNG */}
                   <div className="pilot-mockup-card">
                     <div className="pilot-mockup-bar">
-                      <span>{pilotDraft.pieza_visual?.formato || 'PIEZA EDITORIAL'}</span>
-                      <span className="confirm-volt-dot" aria-hidden="true" />
+                      <span>{pilotDraft.pieza_visual?.formato || 'Post IG 4:5'}</span>
+                      <button
+                        type="button"
+                        className="btn btn-volt btn-pill"
+                        style={{ padding: '6px 14px', fontSize: '0.78rem' }}
+                        onClick={handleDownloadPilotPng}
+                      >
+                        <Download size={14} /> Descargar imagen (.png)
+                      </button>
                     </div>
-                    <h3 className="pilot-mockup-title">
-                      {pilotDraft.pieza_visual?.titular_principal}
-                    </h3>
-                    <p className="pilot-mockup-sub">{pilotDraft.pieza_visual?.subtitular}</p>
 
-                    <div className="audience-pills" style={{ marginBottom: 14 }}>
+                    <div className="pilot-svg-frame">
+                      <PilotAdGraphic ref={pilotSvgRef} pieza={pilotDraft.pieza_visual} />
+                    </div>
+
+                    <div className="audience-pills" style={{ marginTop: 4 }}>
                       {(pilotDraft.resumen_piloto?.canales_recomendados || []).map((ch) => (
                         <span key={ch} className="pill" style={{ color: '#151519' }}>
                           {ch}
                         </span>
                       ))}
-                    </div>
-
-                    <div className="pilot-cta-mock">
-                      {pilotDraft.pieza_visual?.cta || 'Explorar'}
                     </div>
 
                     <div className="pilot-copy-box">

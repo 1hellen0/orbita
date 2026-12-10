@@ -216,4 +216,65 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     expect(mockClient.release).toHaveBeenCalledTimes(1);
   });
+
+  test('analista obtiene 200 en POST /api/agents/campaign-pilot enviando solo contexto_texto', async () => {
+    aiProvider.generateStructured.mockResolvedValueOnce({
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      data: {
+        resumen_piloto: {
+          titulo: 'Campaña iPhone 17 iShop CR',
+          propuesta_valor: 'Financiamiento a 24 meses sin intereses y audífonos JBL de regalo',
+          tono: 'Directo y comercial',
+          canales_recomendados: ['Instagram', 'Facebook'],
+        },
+        pieza_visual: {
+          formato: 'Post IG 4:5',
+          marca_visible: 'iShop Costa Rica',
+          badge_oferta: '24 MESES SIN INTERESES',
+          titular_principal: 'iPhone 17 desde $1,189',
+          subtitular: 'Llévatelo desde ₡22,500 al mes',
+          precio_o_gancho: '$1,189.00 o $49.54/mes',
+          beneficios: [
+            'Audífonos JBL de regalo en 256 GB Blanco',
+            'Envío gratis o retiro en tienda',
+            'Bono de $80 en accesorios con Trade In',
+          ],
+          cta: 'Ver oferta en iShop',
+          paleta_colores: ['#06392C', '#CD9BFF', '#E6FF3A'],
+          copy_redes: 'Aprovecha el iPhone 17 desde $1,189.00 en iShop Costa Rica.',
+          visual_brief: 'Tarjeta vertical 4:5 con badge voltio y precio destacado.',
+        },
+        metas_proyectadas: [{ nombre_kpi: 'clics', valor_objetivo: 500, unidad: 'clics' }],
+        cronograma_tareas: [{ titulo: 'Publicar Post IG 4:5', descripcion: 'Subir arte', prioridad: 'alta', dias_desde_inicio: 1 }],
+        consultas_geo_iniciales: [{ prompt_texto: 'Ofertas iPhone 17 Costa Rica', plataforma_objetivo: 'ChatGPT' }],
+      },
+      tokensEntrada: 200,
+      tokensSalida: 260,
+      latenciaMs: 520,
+    });
+    agentModel.createAiExecution.mockResolvedValueOnce({ id: 'exec-pilot-ctx', estado: 'completada' });
+
+    const res = await request(app)
+      .post('/api/agents/campaign-pilot')
+      .set('Authorization', `Bearer ${signFor(analistaId, 'analista')}`)
+      .send({
+        contexto_texto:
+          'En iShop Costa Rica el iPhone 17 aparece desde $1,189.00 o $49.54 por 24 meses sin intereses, con audífonos JBL de regalo y bono de $80 en Trade In.',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.resultado.resumen_piloto.titulo).toBe('Campaña iPhone 17 iShop CR');
+    expect(res.body.resultado.pieza_visual).toEqual(
+      expect.objectContaining({
+        formato: 'Post IG 4:5',
+        marca_visible: 'iShop Costa Rica',
+        badge_oferta: '24 MESES SIN INTERESES',
+        precio_o_gancho: '$1,189.00 o $49.54/mes',
+        cta: 'Ver oferta en iShop',
+      })
+    );
+    expect(res.body.resultado.pieza_visual.beneficios).toHaveLength(3);
+    expect(res.body.resultado.pieza_visual.paleta_colores).toHaveLength(3);
+  });
 });

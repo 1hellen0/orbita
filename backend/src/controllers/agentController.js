@@ -151,9 +151,10 @@ async function runCampaignPilot(req, res, next) {
     const result = await campaignPilotAgent.runCampaignPilot({
       organizacionId: orgId(req),
       usuarioId: req.user.sub,
-      nombre: req.body.nombre,
-      objetivo: req.body.objetivo,
-      audiencia: req.body.audiencia,
+      contexto_texto: req.body.contexto_texto || '',
+      nombre: req.body.nombre || '',
+      objetivo: req.body.objetivo || '',
+      audiencia: req.body.audiencia || '',
       presupuesto: req.body.presupuesto ?? null,
       canales: req.body.canales || [],
       duracion_dias: req.body.duracion_dias || 30,

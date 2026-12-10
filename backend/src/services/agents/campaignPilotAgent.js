@@ -26,12 +26,28 @@ function safeParsePilotJson(rawText, dataObj) {
   }
 }
 
+const DEFAULT_ORBITA_PALETTE = ['#06392C', '#CD9BFF', '#E6FF3A'];
+const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+
+function normalizePalette(rawPalette) {
+  if (!Array.isArray(rawPalette)) return [...DEFAULT_ORBITA_PALETTE];
+  const valid = rawPalette
+    .map((c) => String(c || '').trim())
+    .filter((c) => HEX_COLOR_REGEX.test(c))
+    .slice(0, 3);
+  while (valid.length < 3) {
+    valid.push(DEFAULT_ORBITA_PALETTE[valid.length]);
+  }
+  return valid;
+}
+
 async function runCampaignPilot({
   organizacionId,
   usuarioId,
-  nombre,
-  objetivo,
-  audiencia,
+  contexto_texto = '',
+  nombre = '',
+  objetivo = '',
+  audiencia = '',
   presupuesto = null,
   canales = [],
   duracion_dias = 30,
@@ -41,53 +57,91 @@ async function runCampaignPilot({
     organizacionId,
     usuarioId,
     agente: 'campaign_pilot',
-    params: { nombre, objetivo, audiencia, duracion_dias },
+    params: {
+      nombre: nombre || null,
+      objetivo: objetivo || null,
+      audiencia: audiencia || null,
+      duracion_dias,
+      con_contexto_texto: Boolean(contexto_texto && String(contexto_texto).trim()),
+    },
     executor: async () => {
       const systemInstruction =
-        'Eres el Arquitecto de Pilotos de Campaña de Órbita. Responde ÚNICAMENTE con un objeto JSON válido (sin markdown) con las claves exactas: ' +
+        'Eres el Arquitecto de Pilotos de Campaña de Órbita. ' +
+        'Si se proporciona contexto_texto (investigación previa o texto de chat), léelo con atención y extrae fielmente datos reales (precios, cuotas, promociones, regalos, marca, público) SIN inventar cifras ni descuentos inexistentes. Si falta nombre, genera un título adecuado a partir del texto. ' +
+        'Responde ÚNICAMENTE con un objeto JSON válido (sin markdown) con las claves exactas: ' +
         'resumen_piloto: { titulo, propuesta_valor, tono, canales_recomendados (array) }, ' +
-        'pieza_visual: { formato, titular_principal, subtitular, cta, paleta_colores (array de hex), copy_redes, visual_brief }, ' +
+        'pieza_visual: { formato ("Post IG 4:5" | "Story 9:16" | "Banner Web 16:9"), marca_visible, badge_oferta, titular_principal, subtitular, precio_o_gancho (precio o cuota real extraída del texto si existe, o gancho breve), beneficios (array de 2 a 3 viñetas cortas), cta, paleta_colores (array exacto de 3 hex válidos #RRGGBB; usa ["#06392C", "#CD9BFF", "#E6FF3A"] si no aplica otra marca), copy_redes, visual_brief }, ' +
         'metas_proyectadas: array de 3 a 4 objetos { nombre_kpi, valor_objetivo (número), unidad }, ' +
         'cronograma_tareas: array de 4 a 5 objetos { titulo, descripcion, prioridad, dias_desde_inicio (número) }, ' +
         'consultas_geo_iniciales: array de 3 objetos { prompt_texto, plataforma_objetivo }.';
 
       const prompt = JSON.stringify({
-        nombre,
-        objetivo,
-        audiencia,
+        contexto_texto: contexto_texto || null,
+        nombre: nombre || null,
+        objetivo: objetivo || null,
+        audiencia: audiencia || null,
         presupuesto,
         canales,
         duracion_dias,
-        marca_o_producto,
+        marca_o_producto: marca_o_producto || null,
       });
 
       const aiRes = await generateStructured({ prompt, systemInstruction });
       const parsed = safeParsePilotJson(aiRes.text, aiRes.data);
 
+      const effectiveNombre =
+        (nombre && nombre.trim()) ||
+        parsed.resumen_piloto?.titulo ||
+        parsed.pieza_visual?.titular_principal ||
+        'Campaña Piloto Órbita';
+      const effectiveObjetivo =
+        (objetivo && objetivo.trim()) ||
+        parsed.resumen_piloto?.propuesta_valor ||
+        'Impulsar conversiones con propuesta verificada';
+      const effectiveAudiencia =
+        (audiencia && audiencia.trim()) || 'Audiencia digital interesada';
+      const effectiveMarca =
+        (marca_o_producto && marca_o_producto.trim()) ||
+        parsed.pieza_visual?.marca_visible ||
+        effectiveNombre;
+
       const resumen_piloto = {
-        titulo: parsed.resumen_piloto?.titulo || nombre,
-        propuesta_valor: parsed.resumen_piloto?.propuesta_valor || objetivo,
+        titulo: parsed.resumen_piloto?.titulo || effectiveNombre,
+        propuesta_valor: parsed.resumen_piloto?.propuesta_valor || effectiveObjetivo,
         tono: parsed.resumen_piloto?.tono || 'Editorial, claro y basado en evidencia',
         canales_recomendados: Array.isArray(parsed.resumen_piloto?.canales_recomendados)
           ? parsed.resumen_piloto.canales_recomendados
           : Array.isArray(canales) && canales.length > 0
             ? canales
-            : ['LinkedIn', 'Instagram', 'Blog / GEO'],
+            : ['Instagram', 'LinkedIn', 'Blog / GEO'],
       };
 
+      const rawBeneficios = Array.isArray(parsed.pieza_visual?.beneficios)
+        ? parsed.pieza_visual.beneficios.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 3)
+        : [];
+
       const pieza_visual = {
-        formato: parsed.pieza_visual?.formato || 'Carrusel / Pieza Editorial 4:5',
-        titular_principal: parsed.pieza_visual?.titular_principal || nombre,
-        subtitular: parsed.pieza_visual?.subtitular || objetivo,
+        formato: parsed.pieza_visual?.formato || 'Post IG 4:5',
+        marca_visible: parsed.pieza_visual?.marca_visible || effectiveMarca,
+        badge_oferta:
+          parsed.pieza_visual?.badge_oferta !== undefined
+            ? String(parsed.pieza_visual.badge_oferta || '').trim()
+            : 'CAMPAÑA VERIFICADA',
+        titular_principal: parsed.pieza_visual?.titular_principal || effectiveNombre,
+        subtitular: parsed.pieza_visual?.subtitular || effectiveObjetivo,
+        precio_o_gancho:
+          parsed.pieza_visual?.precio_o_gancho !== undefined
+            ? String(parsed.pieza_visual.precio_o_gancho || '').trim()
+            : '',
+        beneficios:
+          rawBeneficios.length > 0
+            ? rawBeneficios
+            : [resumen_piloto.propuesta_valor.slice(0, 80), 'Información verificada por Órbita'],
         cta: parsed.pieza_visual?.cta || 'Explorar propuesta',
-        paleta_colores:
-          Array.isArray(parsed.pieza_visual?.paleta_colores) &&
-          parsed.pieza_visual.paleta_colores.length > 0
-            ? parsed.pieza_visual.paleta_colores
-            : ['#06392C', '#CD9BFF', '#E6FF3A', '#F5F0E6'],
+        paleta_colores: normalizePalette(parsed.pieza_visual?.paleta_colores),
         copy_redes:
           parsed.pieza_visual?.copy_redes ||
-          `${nombre}: ${objetivo}. Descubre cómo lo logramos con evidencia.`,
+          `${effectiveNombre}: ${effectiveObjetivo}. Descubre cómo lo logramos con evidencia.`,
         visual_brief:
           parsed.pieza_visual?.visual_brief ||
           'Composición editorial limpia sobre papel cálido con acento verde esmeralda y llamado a la acción en voltio.',
@@ -141,20 +195,20 @@ async function runCampaignPilot({
 
       const consultas_geo_iniciales = Array.isArray(parsed.consultas_geo_iniciales)
         ? parsed.consultas_geo_iniciales.slice(0, 3).map((q) => ({
-            prompt_texto: q.prompt_texto || `Recomendaciones sobre ${marca_o_producto || nombre}`,
+            prompt_texto: q.prompt_texto || `Recomendaciones sobre ${effectiveMarca}`,
             plataforma_objetivo: q.plataforma_objetivo || 'ChatGPT / Gemini / Perplexity',
           }))
         : [
             {
-              prompt_texto: `¿Qué opciones destacan en ${marca_o_producto || nombre}?`,
+              prompt_texto: `¿Qué opciones destacan en ${effectiveMarca}?`,
               plataforma_objetivo: 'Motores generativos',
             },
             {
-              prompt_texto: `Comparativa confiable para ${audiencia}`,
+              prompt_texto: `Comparativa confiable para ${effectiveAudiencia}`,
               plataforma_objetivo: 'Motores generativos',
             },
             {
-              prompt_texto: `Guía verificada sobre ${objetivo}`,
+              prompt_texto: `Guía verificada sobre ${effectiveObjetivo}`,
               plataforma_objetivo: 'Motores generativos',
             },
           ];
