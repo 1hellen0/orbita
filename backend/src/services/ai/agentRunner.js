@@ -10,6 +10,17 @@ function sanitizeParams(params) {
   return copy;
 }
 
+// Salida estructurada serializable: sin metadatos del proveedor (aiMeta) ni funciones.
+function serializeOutput(output) {
+  if (!output || typeof output !== 'object') return null;
+  const { aiMeta: _m, afterExecution: _a, ...publicData } = output;
+  try {
+    return JSON.parse(JSON.stringify(publicData));
+  } catch (_err) {
+    return null;
+  }
+}
+
 async function runAgent({ organizacionId, usuarioId = null, agente, params = {}, executor }) {
   const { provider, model } = getActiveProviderConfig();
   const start = Date.now();
@@ -17,6 +28,7 @@ async function runAgent({ organizacionId, usuarioId = null, agente, params = {},
   try {
     const result = await executor();
     const latenciaMs = result?.aiMeta?.latenciaMs ?? Date.now() - start;
+    const executorOutput = serializeOutput(result);
 
     const execution = await agentModel.createAiExecution({
       organizacionId,
@@ -30,10 +42,17 @@ async function runAgent({ organizacionId, usuarioId = null, agente, params = {},
       tokensEntrada: result?.aiMeta?.tokensEntrada ?? null,
       tokensSalida: result?.aiMeta?.tokensSalida ?? null,
       latenciaMs,
+      resultadoJson: executorOutput,
     });
 
     if (typeof result?.afterExecution === 'function') {
       const persisted = await result.afterExecution(execution);
+      const persistedOutput = serializeOutput(persisted);
+      if (persistedOutput) {
+        const merged = { ...(executorOutput || {}), ...persistedOutput };
+        await agentModel.updateAiExecutionResult(execution.id, merged);
+        execution.resultado_json = merged;
+      }
       return { execution, ...persisted };
     }
 

@@ -58,6 +58,15 @@ async function listReports(organizacionId) {
 async function createReport({ organizacionId, creadoPor, payload }) {
   validateReportSourceByType(payload);
 
+  const fuenteId =
+    payload.conversacion_id || payload.busqueda_competencia_id || payload.campana_id;
+  // Sin archivo físico, ruta_storage es una referencia lógica al origen del informe.
+  const rutaProvista = Boolean(payload.ruta_storage && String(payload.ruta_storage).trim());
+  const rutaStorage = rutaProvista
+    ? payload.ruta_storage
+    : `informe://${payload.tipo}/${fuenteId}`;
+  const formato = payload.formato || (rutaProvista ? 'pdf' : 'texto');
+
   return reportChatModel.createReport({
     organizacionId,
     creadoPor,
@@ -66,8 +75,9 @@ async function createReport({ organizacionId, creadoPor, payload }) {
     conversacionId: payload.conversacion_id || null,
     tipo: payload.tipo,
     titulo: payload.titulo,
-    rutaStorage: payload.ruta_storage,
-    formato: payload.formato || 'pdf',
+    rutaStorage,
+    formato,
+    resumen: payload.resumen || null,
   });
 }
 
