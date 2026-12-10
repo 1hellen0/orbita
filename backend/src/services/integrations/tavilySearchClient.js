@@ -10,7 +10,13 @@ function createSearchError(statusCode, message, isTimeout = false) {
   return err;
 }
 
-async function searchWeb({ query, maxResults = 5, searchDepth = 'basic', timeoutMs = DEFAULT_TIMEOUT_MS }) {
+async function searchWeb({
+  query,
+  maxResults = 6,
+  searchDepth = 'advanced',
+  includeAnswer = true,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
   const apiKey = process.env.TAVILY_API_KEY || env.tavilyApiKey;
   if (!apiKey || /reemplazar_por_/i.test(apiKey)) {
     throw createSearchError(503, 'La API externa de búsqueda (Tavily) no está configurada.');
@@ -30,7 +36,8 @@ async function searchWeb({ query, maxResults = 5, searchDepth = 'basic', timeout
         api_key: apiKey,
         query,
         search_depth: searchDepth,
-        max_results: Math.min(Math.max(Number(maxResults) || 5, 1), 10),
+        include_answer: Boolean(includeAnswer),
+        max_results: Math.min(Math.max(Number(maxResults) || 6, 1), 10),
       }),
       signal: controller.signal,
     });
@@ -56,6 +63,7 @@ async function searchWeb({ query, maxResults = 5, searchDepth = 'basic', timeout
 
     return {
       query,
+      ...(data?.answer ? { answer: data.answer } : {}),
       results,
       total: results.length,
     };

@@ -53,10 +53,18 @@ function formatContextEntry(item) {
   return { label: String(item) };
 }
 
+function cleanMarkdownText(text) {
+  return String(text || '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .trim();
+}
+
 // Texto seguro para mostrar: nunca "[object Object]".
 function toDisplayText(value) {
   if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'string') return cleanMarkdownText(value);
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (Array.isArray(value)) return value.map(toDisplayText).filter(Boolean).join('\n');
   if (typeof value === 'object') {
@@ -142,7 +150,7 @@ export default function ChatPage() {
   const [loadingInit, setLoadingInit] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
 
-  const [mode, setMode] = useState('chat'); // 'chat' (Agente 7) | 'market' (Agente 1 + Tavily)
+  const [mode, setMode] = useState(() => (canUseAgents ? 'market' : 'chat')); // 'market' (Agente 1 + Tavily) | 'chat' (Agente 7)
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -709,17 +717,17 @@ export default function ChatPage() {
                   <div className="chat-mode-switch" role="group" aria-label="Modo de consulta">
                     <button
                       type="button"
-                      className={`chat-mode-btn ${mode === 'chat' ? 'active' : ''}`}
-                      onClick={() => setMode('chat')}
-                    >
-                      Mis campañas y datos
-                    </button>
-                    <button
-                      type="button"
                       className={`chat-mode-btn ${mode === 'market' ? 'active' : ''}`}
                       onClick={() => setMode('market')}
                     >
                       Buscar en internet
+                    </button>
+                    <button
+                      type="button"
+                      className={`chat-mode-btn ${mode === 'chat' ? 'active' : ''}`}
+                      onClick={() => setMode('chat')}
+                    >
+                      Mis campañas y datos
                     </button>
                   </div>
                 )}

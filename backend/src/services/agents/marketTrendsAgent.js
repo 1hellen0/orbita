@@ -111,23 +111,29 @@ async function execute({
     agente: 'market_trends',
     params: { pregunta: preguntaUsuario, mercado: mercadoTexto || null, contexto: contexto || null },
     executor: async () => {
-      const searchRes = await tavilySearchClient.searchWeb({ query: consultaBusqueda, maxResults: 5 });
+      const searchRes = await tavilySearchClient.searchWeb({
+        query: consultaBusqueda,
+        maxResults: 6,
+        searchDepth: 'advanced',
+        includeAnswer: true,
+      });
       const fuentes = (searchRes.results || [])
         .filter((r) => isHttpUrl(r.url))
         .map((r) => ({
           titulo: toText(r.title) || r.url,
           url_fuente: r.url.trim(),
-          resumen_observado: toText(r.description).slice(0, 600),
+          resumen_observado: toText(r.description).slice(0, 1400),
         }));
 
       let aiRes = { data: null, text: '' };
       if (fuentes.length > 0) {
         aiRes = await aiProvider.generateStructured({
           systemInstruction:
-            'Eres el Agente de Investigación de Mercado y Tendencias de Órbita. Responde a la pregunta del usuario usando únicamente las fuentes observadas entregadas. Devuelve JSON con: "resumen" (texto breve en español que responde la pregunta), "tendencias" (lista de objetos con "titulo", "evidencia" y "url_fuente", todos de texto). Cita solo URLs de las fuentes. Si las fuentes no bastan para responder, dilo en el resumen.',
+            'Eres el Agente de Investigación de Mercado y Tendencias de Órbita. Responde de forma directa, clara y verídica en español natural usando ÚNICAMENTE lo encontrado en las fuentes observadas (ofertas, precios, promociones, cuotas, disponibilidad), citando qué aparece en cada página y sus enlaces reales. NO uses encabezados con # ni asteriscos ** crudos. Devuelve JSON con: "resumen" (respuesta directa en español natural sin markdown) y "tendencias" (lista de objetos con "titulo", "evidencia" y "url_fuente"). Si las fuentes no alcanzan para responder un dato puntual, indícalo con transparencia.',
           prompt: JSON.stringify({
             pregunta: preguntaUsuario,
             contexto: contexto || null,
+            answer_tavily: searchRes.answer || null,
             fuentes_observadas: fuentes,
           }),
         });
