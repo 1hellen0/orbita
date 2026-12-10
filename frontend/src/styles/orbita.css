@@ -2066,6 +2066,9 @@ img {
   flex-direction: column;
   gap: 16px;
   min-height: 540px;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
 }
 
 .chat-chips {
@@ -2092,17 +2095,20 @@ img {
 }
 
 .chat-thread {
-  flex: 1;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-height: 280px;
-  overflow: visible;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
 }
 
 .chat-bubble-user {
   align-self: flex-end;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  height: auto !important;
   max-width: 82%;
   background: var(--verde-esmeralda);
   color: var(--papel-calido);
@@ -2120,20 +2126,28 @@ img {
 }
 
 .chat-bubble-assistant {
+  display: block;
   align-self: flex-start;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   width: 100%;
   max-width: 96%;
+  height: auto !important;
+  min-height: 0;
+  max-height: none !important;
   border: 1.5px solid var(--tinta-oscura);
   border-radius: 14px;
-  overflow: visible;
+  overflow: visible !important;
 }
 
 .chat-assistant-context {
+  display: block;
+  height: auto !important;
+  max-height: none !important;
   background: var(--papel-calido);
   padding: 14px 16px;
   border-bottom: 1px solid var(--outline-variant);
   border-radius: 12px 12px 0 0;
+  overflow: visible !important;
 }
 
 .chat-assistant-context .pill {
@@ -2143,10 +2157,14 @@ img {
 }
 
 .chat-assistant-conclusion {
+  display: block;
+  height: auto !important;
+  max-height: none !important;
   background: var(--verde-esmeralda);
   color: var(--papel-calido);
   padding: 16px;
   border-radius: 0 0 12px 12px;
+  overflow: visible !important;
   overflow-wrap: anywhere;
 }
 
