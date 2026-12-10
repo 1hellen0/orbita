@@ -208,6 +208,77 @@ describe('Los 8 agentes especializados y RBAC', () => {
       .send({ contenido: 'Hola' });
     expect(res2.status).toBe(403);
   });
+
+  test('Agente 7 (conversationalHistory) ejecuta fallback automático a Tavily cuando no hay campañas', async () => {
+    reportChatModel.getConversationById.mockResolvedValueOnce({ id: 'conv-empty', usuario_id: userId });
+    campaignModel.listCampaigns.mockResolvedValueOnce([]);
+    agentModel.listRecentFindings.mockResolvedValueOnce([]);
+    tavilySearchClient.searchWeb.mockResolvedValueOnce({
+      query: 'ofertas iPhone 17',
+      answer: 'iShop ofrece financiamiento a 24 meses.',
+      results: [
+        {
+          title: 'Promociones iPhone | iShop',
+          url: 'https://cr.tiendasishop.com/collections/promociones-iphone',
+          description: 'Financiamiento 24 meses sin intereses.',
+        },
+      ],
+      total: 1,
+    });
+    agentModel.createChatMessage
+      .mockResolvedValueOnce({ id: 'msg-u2', rol: 'usuario', contenido: 'ofertas iPhone 17' })
+      .mockResolvedValueOnce({
+        id: 'msg-a2',
+        rol: 'asistente',
+        contenido: 'En iShop hay financiamiento a 24 meses según https://cr.tiendasishop.com/collections/promociones-iphone.',
+        contexto_utilizado: {
+          campanas_consultadas: [],
+          hallazgos_consultados: [],
+          busqueda_web_automatica: true,
+          fuentes_observadas: [
+            {
+              titulo: 'Promociones iPhone | iShop',
+              url_fuente: 'https://cr.tiendasishop.com/collections/promociones-iphone',
+            },
+          ],
+        },
+      });
+    aiProvider.generateText.mockResolvedValueOnce({
+      text: 'En iShop hay financiamiento a 24 meses según https://cr.tiendasishop.com/collections/promociones-iphone.',
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+    });
+
+    const r = await conversationalHistoryAgent.execute({
+      organizacionId: orgId,
+      usuarioId: userId,
+      rol: 'analista',
+      conversacionId: 'conv-empty',
+      contenido: 'ofertas iPhone 17',
+    });
+
+    expect(tavilySearchClient.searchWeb).toHaveBeenCalledWith({
+      query: 'ofertas iPhone 17',
+      maxResults: 6,
+      searchDepth: 'advanced',
+      includeAnswer: true,
+    });
+    expect(agentModel.createChatMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rol: 'asistente',
+        contextoUtilizado: expect.objectContaining({
+          busqueda_web_automatica: true,
+          fuentes_observadas: [
+            {
+              titulo: 'Promociones iPhone | iShop',
+              url_fuente: 'https://cr.tiendasishop.com/collections/promociones-iphone',
+            },
+          ],
+        }),
+      })
+    );
+    expect(r.mensaje_asistente.contenido).toContain('https://cr.tiendasishop.com/collections/promociones-iphone');
+  });
 });
 
 describe('GET /api/agents: catálogo de agentes', () => {
