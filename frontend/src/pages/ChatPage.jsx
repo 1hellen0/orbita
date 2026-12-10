@@ -27,6 +27,8 @@ export default function ChatPage() {
   const { user } = useAuth();
   const isAuditor = user?.rol === 'auditor';
   const canUseAgents = user?.rol === 'administrador' || user?.rol === 'analista';
+  // Guardar informes: solo administrador y analista (la API responde 403 a otros roles).
+  const canSaveReport = user?.rol === 'administrador' || user?.rol === 'analista';
   const canChat = !isAuditor;
   const orgName = user?.organizacion_nombre || 'Mi organización';
 
@@ -260,7 +262,7 @@ export default function ChatPage() {
   };
 
   const handleSaveReport = async (msg) => {
-    if (!canUseAgents || savingReportId) return;
+    if (!canSaveReport || savingReportId) return;
     if (!activeConvId) {
       setError('Abre una conversación antes de guardar un informe.');
       return;
@@ -471,16 +473,18 @@ export default function ChatPage() {
                         </p>
                         {canUseAgents && (
                           <div className="ia-workflow-actions">
-                            <button
-                              type="button"
-                              className="btn btn-volt btn-pill"
-                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-                              disabled={savingReportId === msg.id}
-                              onClick={() => handleSaveReport(msg)}
-                            >
-                              <BookmarkPlus size={14} />
-                              {savingReportId === msg.id ? 'Guardando...' : 'Guardar en informes'}
-                            </button>
+                            {canSaveReport && (
+                              <button
+                                type="button"
+                                className="btn btn-volt btn-pill"
+                                style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                                disabled={savingReportId === msg.id}
+                                onClick={() => handleSaveReport(msg)}
+                              >
+                                <BookmarkPlus size={14} />
+                                {savingReportId === msg.id ? 'Guardando...' : 'Guardar en informes'}
+                              </button>
+                            )}
 
                             <button
                               type="button"
