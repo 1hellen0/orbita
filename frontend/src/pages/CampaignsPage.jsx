@@ -438,6 +438,12 @@ export default function CampaignsPage() {
         metas_proyectadas: pilotDraft.metas_proyectadas || [],
         cronograma_tareas: pilotDraft.cronograma_tareas || [],
         consultas_geo_iniciales: pilotDraft.consultas_geo_iniciales || [],
+        canales: pilotForm.canales
+          .split(',')
+          .map((c) => c.trim())
+          .filter(Boolean),
+        pieza_visual: pilotDraft.pieza_visual || null,
+        resumen_piloto: pilotDraft.resumen_piloto || null,
       });
       setShowPilotBuilder(false);
       setPilotDraft(null);

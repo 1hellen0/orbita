@@ -12,15 +12,16 @@ async function createAiExecution({
   tokensEntrada = null,
   tokensSalida = null,
   latenciaMs = null,
+  resultadoJson = null,
 }) {
   const result = await db.query(
     `INSERT INTO ejecuciones_ia (
        organizacion_id, usuario_id, agente, proveedor, modelo, parametros_json,
-       estado, error_saneado, tokens_entrada, tokens_salida, latencia_ms
+       estado, error_saneado, tokens_entrada, tokens_salida, latencia_ms, resultado_json
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
      RETURNING id, organizacion_id, usuario_id, agente, proveedor, modelo, parametros_json,
-               estado, error_saneado, tokens_entrada, tokens_salida, latencia_ms, creada_en`,
+               estado, error_saneado, tokens_entrada, tokens_salida, latencia_ms, resultado_json, creada_en`,
     [
       organizacionId,
       usuarioId,
@@ -33,15 +34,23 @@ async function createAiExecution({
       tokensEntrada,
       tokensSalida,
       latenciaMs,
+      resultadoJson ? JSON.stringify(resultadoJson) : null,
     ]
   );
   return result.rows[0];
 }
 
+async function updateAiExecutionResult(executionId, resultadoJson) {
+  await db.query(
+    `UPDATE ejecuciones_ia SET resultado_json = $2::jsonb WHERE id = $1`,
+    [executionId, resultadoJson ? JSON.stringify(resultadoJson) : null]
+  );
+}
+
 async function listAiExecutions(organizacionId, limit = 50) {
   const result = await db.query(
     `SELECT id, organizacion_id, usuario_id, agente, proveedor, modelo, parametros_json,
-            estado, error_saneado, tokens_entrada, tokens_salida, latencia_ms, creada_en
+            estado, error_saneado, tokens_entrada, tokens_salida, latencia_ms, resultado_json, creada_en
      FROM ejecuciones_ia
      WHERE organizacion_id = $1
      ORDER BY creada_en DESC
@@ -257,6 +266,7 @@ async function createCampaignAnalysis({
 
 module.exports = {
   createAiExecution,
+  updateAiExecutionResult,
   listAiExecutions,
   getGeoQueryById,
   createGeoResponse,

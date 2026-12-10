@@ -372,6 +372,9 @@ async function commitPilotTransaction({
   goalsInput = [],
   tasksInput = [],
   geoQueriesInput = [],
+  canalesInput = [],
+  piezaVisualInput = null,
+  resumenPilotoInput = null,
 }) {
   const client = await db.getClient();
   try {
@@ -453,8 +456,51 @@ async function commitPilotTransaction({
       geo_queries.push(qRes.rows[0]);
     }
 
+    const rawChannels = Array.isArray(canalesInput)
+      ? canalesInput
+      : String(canalesInput || '').split(',');
+    const canales = [...new Set(
+      rawChannels.map((c) => String(c || '').trim().slice(0, 80)).filter(Boolean)
+    )];
+    const channels = [];
+    for (const canal of canales) {
+      const cRes = await client.query(
+        `INSERT INTO canales_campana (organizacion_id, campana_id, canal)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (campana_id, canal) DO NOTHING
+         RETURNING id, organizacion_id, campana_id, canal, creado_en`,
+        [organizacionId, campaign.id, canal]
+      );
+      if (cRes.rows[0]) channels.push(cRes.rows[0]);
+    }
+
+    let analysis = null;
+    if (piezaVisualInput || resumenPilotoInput) {
+      const aRes = await client.query(
+        `INSERT INTO analisis_campana (
+           organizacion_id, campana_id, tipo, resumen, recomendaciones, creado_por
+         )
+         VALUES ($1, $2, 'piloto_visual', $3, $4::jsonb, $5)
+         RETURNING id, organizacion_id, campana_id, tipo, resumen, recomendaciones, creado_por, creado_en`,
+        [
+          organizacionId,
+          campaign.id,
+          resumenPilotoInput?.propuesta_valor
+            ? String(resumenPilotoInput.propuesta_valor).slice(0, 5000)
+            : null,
+          JSON.stringify({
+            resumen_piloto: resumenPilotoInput || null,
+            pieza_visual: piezaVisualInput || null,
+            canales,
+          }),
+          creadaPor,
+        ]
+      );
+      analysis = aRes.rows[0];
+    }
+
     await client.query('COMMIT');
-    return { campaign, goals, tasks, geo_queries };
+    return { campaign, goals, tasks, geo_queries, channels, analysis };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
