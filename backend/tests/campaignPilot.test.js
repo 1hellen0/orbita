@@ -18,10 +18,15 @@ jest.mock('../src/models/agentModel', () => ({
   createAiExecution: jest.fn(),
   listAiExecutions: jest.fn(),
 }));
+jest.mock('../src/services/integrations/cloudflareImageClient', () => ({
+  MODEL_ID: '@cf/black-forest-labs/flux-1-schnell',
+  generateImage: jest.fn(),
+}));
 
 const db = require('../src/config/db');
 const aiProvider = require('../src/services/ai/aiProvider');
 const agentModel = require('../src/models/agentModel');
+const cloudflareImageClient = require('../src/services/integrations/cloudflareImageClient');
 
 describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', () => {
   const orgId = '10000000-0000-4000-8000-000000000001';
@@ -58,6 +63,12 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
   beforeEach(() => {
     jest.clearAllMocks();
     mockAuthDb();
+    cloudflareImageClient.generateImage.mockResolvedValue({
+      ok: false,
+      imageDataUrl: null,
+      model: '@cf/black-forest-labs/flux-1-schnell',
+      reason: 'missing_credentials',
+    });
   });
 
   test('cliente y auditor reciben 403 en campaign-pilot y pilot-commit', async () => {
@@ -230,6 +241,9 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
         },
         pieza_visual: {
           formato: 'Post IG 4:5',
+          estilo_visual: 'minimal_apple',
+          image_prompt_en:
+            'Sleek iPhone 17 smartphone on minimalist white studio pedestal, soft shadows, no text, no words, no letters, clean studio photography',
           marca_visible: 'iShop Costa Rica',
           badge_oferta: '24 MESES SIN INTERESES',
           titular_principal: 'iPhone 17 desde $1,189',
@@ -241,9 +255,9 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
             'Bono de $80 en accesorios con Trade In',
           ],
           cta: 'Ver oferta en iShop',
-          paleta_colores: ['#06392C', '#CD9BFF', '#E6FF3A'],
+          paleta_colores: ['#FFFFFF', '#1D1D1F', '#0071E3'],
           copy_redes: 'Aprovecha el iPhone 17 desde $1,189.00 en iShop Costa Rica.',
-          visual_brief: 'Tarjeta vertical 4:5 con badge voltio y precio destacado.',
+          visual_brief: 'Tarjeta vertical 4:5 minimalista Apple con acento azul.',
         },
         metas_proyectadas: [{ nombre_kpi: 'clics', valor_objetivo: 500, unidad: 'clics' }],
         cronograma_tareas: [{ titulo: 'Publicar Post IG 4:5', descripcion: 'Subir arte', prioridad: 'alta', dias_desde_inicio: 1 }],
@@ -252,6 +266,11 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
       tokensEntrada: 200,
       tokensSalida: 260,
       latenciaMs: 520,
+    });
+    cloudflareImageClient.generateImage.mockResolvedValueOnce({
+      ok: true,
+      imageDataUrl: 'data:image/png;base64,ZmFrZQ==',
+      model: '@cf/black-forest-labs/flux-1-schnell',
     });
     agentModel.createAiExecution.mockResolvedValueOnce({ id: 'exec-pilot-ctx', estado: 'completada' });
 
@@ -268,6 +287,9 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
     expect(res.body.resultado.pieza_visual).toEqual(
       expect.objectContaining({
         formato: 'Post IG 4:5',
+        estilo_visual: 'minimal_apple',
+        imagen_ia_url: 'data:image/png;base64,ZmFrZQ==',
+        imagen_ia_modelo: '@cf/black-forest-labs/flux-1-schnell',
         marca_visible: 'iShop Costa Rica',
         badge_oferta: '24 MESES SIN INTERESES',
         precio_o_gancho: '$1,189.00 o $49.54/mes',
