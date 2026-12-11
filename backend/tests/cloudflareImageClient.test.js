@@ -59,6 +59,7 @@ describe('cloudflareImageClient (FLUX.1-schnell)', () => {
       ok: true,
       imageDataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==',
       model: '@cf/black-forest-labs/flux-1-schnell',
+      reason: 'ok',
     });
   });
 

@@ -156,6 +156,7 @@ async function runCampaignPilot({
         image_prompt_en,
         imagen_ia_url: imgRes?.imageDataUrl || null,
         imagen_ia_modelo: cloudflareImageClient.MODEL_ID,
+        imagen_ia_estado: imgRes?.ok ? 'ok' : imgRes?.reason || 'unavailable',
         marca_visible: parsed.pieza_visual?.marca_visible || effectiveMarca,
         badge_oferta:
           parsed.pieza_visual?.badge_oferta !== undefined
