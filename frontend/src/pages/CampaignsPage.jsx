@@ -63,7 +63,7 @@ const DEFAULT_PILOT_FORM = {
   duracion_dias: 30,
 };
 
-function compressProductImage(file, maxSize = 900, quality = 0.84) {
+function compressProductImage(file, maxSize = 640, quality = 0.76) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('No se pudo leer la imagen seleccionada.'));
@@ -408,7 +408,7 @@ export default function CampaignsPage() {
     }
     setError('');
     try {
-      const compressedDataUrl = await compressProductImage(file, 900, 0.84);
+      const compressedDataUrl = await compressProductImage(file, 640, 0.76);
       setPilotForm((p) => ({
         ...p,
         producto_imagen_url: compressedDataUrl,
@@ -1378,8 +1378,10 @@ export default function CampaignsPage() {
                   </label>
                   {pilotForm.producto_imagen_url && (
                     <span className="pilot-photo-attached-badge">
-                      <CheckCircle2 size={13} />
-                      {pilotForm.producto_imagen_nombre || 'Foto adjunta'}
+                      <CheckCircle2 size={13} style={{ flexShrink: 0 }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {pilotForm.producto_imagen_nombre || 'Foto adjunta'}
+                      </span>
                     </span>
                   )}
                 </div>
