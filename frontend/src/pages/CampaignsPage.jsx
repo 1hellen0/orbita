@@ -27,6 +27,7 @@ const STATES = ['borrador', 'planificacion', 'activa', 'pausada', 'completada'];
 
 const DEFAULT_PILOT_FORM = {
   contexto_texto: '',
+  estilo_diseno: '',
   nombre: '',
   objetivo: '',
   audiencia: '',
@@ -35,6 +36,14 @@ const DEFAULT_PILOT_FORM = {
   presupuesto: '',
   duracion_dias: 30,
 };
+
+const STYLE_INSPIRATION_CHIPS = [
+  { label: 'Minimalista', value: 'Minimalista blanco limpio tipo Apple / revista editorial' },
+  { label: 'Editorial Lujo', value: 'Editorial de lujo en negro, crema y acentos dorados' },
+  { label: 'Neón / Retro', value: 'Retro neón años 80 con tonos magenta, cian y alto contraste' },
+  { label: 'Vibrante / Tropical', value: 'Tropical colorido, luz solar natural y tonos vibrantes' },
+  { label: '3D Futurista', value: 'Render 3D futurista con vidrio translúcido e iluminación estudio' },
+];
 
 function readStoredJson(key, fallback) {
   try {
@@ -511,6 +520,9 @@ export default function CampaignsPage() {
       if (pilotForm.contexto_texto.trim()) {
         payload.contexto_texto = pilotForm.contexto_texto.trim();
       }
+      if (pilotForm.estilo_diseno.trim()) {
+        payload.estilo_diseno = pilotForm.estilo_diseno.trim();
+      }
       if (pilotForm.nombre.trim()) payload.nombre = pilotForm.nombre.trim();
       if (pilotForm.objetivo.trim()) payload.objetivo = pilotForm.objetivo.trim();
       if (pilotForm.audiencia.trim()) payload.audiencia = pilotForm.audiencia.trim();
@@ -741,6 +753,46 @@ export default function CampaignsPage() {
                 </span>
               </div>
 
+              <div className="form-field">
+                <label htmlFor="pilot-estilo-diseno" className="form-label">
+                  Estilo visual y diseño deseado (opcional)
+                </label>
+                <input
+                  id="pilot-estilo-diseno"
+                  type="text"
+                  maxLength={500}
+                  className="form-input"
+                  placeholder="Ej: Minimalista blanco tipo revista, Retro neón 80s, Lujo dorado y negro, Tropical colorido, 3D futurista..."
+                  value={pilotForm.estilo_diseno || ''}
+                  onChange={(e) =>
+                    setPilotForm((p) => ({ ...p, estilo_diseno: e.target.value }))
+                  }
+                />
+                <div className="audience-pills" style={{ marginTop: 6 }}>
+                  {STYLE_INSPIRATION_CHIPS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      className="pill"
+                      style={{
+                        cursor: 'pointer',
+                        color: '#151519',
+                        background:
+                          pilotForm.estilo_diseno === chip.value
+                            ? 'var(--amarillo-voltio)'
+                            : 'var(--papel-calido)',
+                        border: '1px solid var(--tinta-oscura)',
+                      }}
+                      onClick={() =>
+                        setPilotForm((p) => ({ ...p, estilo_diseno: chip.value }))
+                      }
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="form-row-2">
                 <div className="form-field">
                   <label htmlFor="pilot-nombre" className="form-label">
@@ -845,7 +897,11 @@ export default function CampaignsPage() {
                   <Sparkles size={15} />
                   {pilotLoading ? 'Generando piloto visual...' : 'Generar Piloto Visual'}
                 </button>
-                {(pilotDraft || pilotForm.contexto_texto || pilotForm.nombre || pilotForm.objetivo) && (
+                {(pilotDraft ||
+                  pilotForm.contexto_texto ||
+                  pilotForm.estilo_diseno ||
+                  pilotForm.nombre ||
+                  pilotForm.objetivo) && (
                   <button
                     type="button"
                     className="btn btn-secondary btn-pill"

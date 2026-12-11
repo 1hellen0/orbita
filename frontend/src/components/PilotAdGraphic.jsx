@@ -33,69 +33,81 @@ function getDimensions(formato) {
   return { w: 720, h: 900, mode: 'post' };
 }
 
-function resolveStyleTheme(pieza) {
-  const estilo = String(pieza?.estilo_visual || 'editorial_dark');
-  const palette = Array.isArray(pieza?.paleta_colores) ? pieza.paleta_colores : [];
-  const c0 = /^#[0-9a-fA-F]{6}$/.test(palette[0] || '') ? palette[0] : null;
-  const c1 = /^#[0-9a-fA-F]{6}$/.test(palette[1] || '') ? palette[1] : null;
-  const c2 = /^#[0-9a-fA-F]{6}$/.test(palette[2] || '') ? palette[2] : null;
+function hexToRgb(hex) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex || '')) return { r: 6, g: 57, b: 44 };
+  return {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+  };
+}
 
-  if (estilo === 'minimal_apple') {
+function isLightHex(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
+
+function rgbaFromHex(hex, alpha) {
+  const { r, g, b } = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function resolveStyleTheme(pieza) {
+  const estilo = String(pieza?.estilo_visual || 'editorial');
+  const palette = Array.isArray(pieza?.paleta_colores) ? pieza.paleta_colores : [];
+  const c0 = /^#[0-9a-fA-F]{6}$/.test(palette[0] || '') ? palette[0] : '#06392C';
+  const c1 = /^#[0-9a-fA-F]{6}$/.test(palette[1] || '') ? palette[1] : '#CD9BFF';
+  const c2 = /^#[0-9a-fA-F]{6}$/.test(palette[2] || '') ? palette[2] : '#E6FF3A';
+
+  const contrastRaw = String(pieza?.contraste_texto || '').trim().toLowerCase();
+  const isLightBg =
+    contrastRaw === 'dark'
+      ? true
+      : contrastRaw === 'light'
+        ? false
+        : estilo === 'minimal_apple' || isLightHex(c0);
+
+  const ctaIsLight = isLightHex(c2);
+  const ctaText = ctaIsLight ? '#151519' : '#FFFFFF';
+  const secondaryReadable =
+    isLightBg && isLightHex(c1) ? '#47464B' : !isLightBg && !isLightHex(c1) ? '#E8E1D2' : c1;
+
+  if (isLightBg) {
     return {
       estilo,
       isLight: true,
-      bg: c0 || '#FFFFFF',
-      ink: c1 || '#1D1D1F',
-      secondary: '#6E6E73',
-      accent: c2 || '#0071E3',
-      ctaText: '#FFFFFF',
-      badgeBg: '#F5F5F7',
-      badgeText: '#1D1D1F',
-      cardBg: 'rgba(255, 255, 255, 0.92)',
+      bg: c0,
+      ink: '#1D1D1F',
+      secondary: secondaryReadable,
+      accent: c2,
+      ctaText,
+      badgeBg: c2,
+      badgeText: ctaText,
+      cardBg: 'rgba(255, 255, 255, 0.94)',
       cardInk: '#1D1D1F',
-      scrimTop: 'rgba(255, 255, 255, 0.88)',
-      scrimMid: 'rgba(245, 245, 247, 0.72)',
-      scrimBot: 'rgba(255, 255, 255, 0.92)',
-      borderStroke: '#D2D2D7',
-    };
-  }
-
-  if (estilo === 'bold_promo') {
-    return {
-      estilo,
-      isLight: false,
-      bg: c0 || '#151519',
-      ink: '#F5F0E6',
-      secondary: c1 || '#CD9BFF',
-      accent: c2 || '#E6FF3A',
-      ctaText: '#151519',
-      badgeBg: c2 || '#E6FF3A',
-      badgeText: '#151519',
-      cardBg: '#F5F0E6',
-      cardInk: '#151519',
-      scrimTop: 'rgba(21, 21, 25, 0.78)',
-      scrimMid: 'rgba(21, 21, 25, 0.56)',
-      scrimBot: 'rgba(21, 21, 25, 0.88)',
-      borderStroke: 'rgba(245, 240, 230, 0.25)',
+      scrimTop: rgbaFromHex(c0, 0.88),
+      scrimMid: rgbaFromHex(c0, 0.72),
+      scrimBot: rgbaFromHex(c0, 0.92),
+      borderStroke: 'rgba(29, 29, 31, 0.16)',
     };
   }
 
   return {
-    estilo: 'editorial_dark',
+    estilo,
     isLight: false,
-    bg: c0 || '#06392C',
+    bg: c0,
     ink: '#F5F0E6',
-    secondary: c1 || '#CD9BFF',
-    accent: c2 || '#E6FF3A',
-    ctaText: '#151519',
-    badgeBg: c2 || '#E6FF3A',
-    badgeText: '#151519',
-    cardBg: '#F5F0E6',
+    secondary: secondaryReadable,
+    accent: c2,
+    ctaText,
+    badgeBg: c2,
+    badgeText: ctaText,
+    cardBg: 'rgba(245, 240, 230, 0.96)',
     cardInk: '#151519',
-    scrimTop: 'rgba(6, 57, 44, 0.78)',
-    scrimMid: 'rgba(21, 21, 25, 0.54)',
-    scrimBot: 'rgba(6, 57, 44, 0.88)',
-    borderStroke: 'rgba(245, 240, 230, 0.22)',
+    scrimTop: rgbaFromHex(c0, 0.8),
+    scrimMid: 'rgba(21, 21, 25, 0.56)',
+    scrimBot: rgbaFromHex(c0, 0.9),
+    borderStroke: 'rgba(245, 240, 230, 0.24)',
   };
 }
 
