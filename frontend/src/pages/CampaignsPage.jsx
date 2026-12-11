@@ -507,6 +507,7 @@ export default function CampaignsPage() {
     setError('');
     setNotice('');
     setPilotDraft(null);
+    removeStoredKey(pilotDraftKey);
     try {
       const channelsArr = pilotForm.canales
         .split(',')
@@ -517,21 +518,28 @@ export default function CampaignsPage() {
         presupuesto: pilotForm.presupuesto ? Number(pilotForm.presupuesto) : null,
         duracion_dias: Number(pilotForm.duracion_dias) || 30,
       };
-      if (pilotForm.contexto_texto.trim()) {
+      const hasContexto = Boolean(pilotForm.contexto_texto.trim());
+      if (hasContexto) {
         payload.contexto_texto = pilotForm.contexto_texto.trim();
       }
       if (pilotForm.estilo_diseno.trim()) {
         payload.estilo_diseno = pilotForm.estilo_diseno.trim();
       }
-      if (pilotForm.nombre.trim()) payload.nombre = pilotForm.nombre.trim();
-      if (pilotForm.objetivo.trim()) payload.objetivo = pilotForm.objetivo.trim();
-      if (pilotForm.audiencia.trim()) payload.audiencia = pilotForm.audiencia.trim();
-      if (pilotForm.marca_o_producto.trim()) {
-        payload.marca_o_producto = pilotForm.marca_o_producto.trim();
+      if (!hasContexto) {
+        if (pilotForm.nombre.trim()) payload.nombre = pilotForm.nombre.trim();
+        if (pilotForm.objetivo.trim()) payload.objetivo = pilotForm.objetivo.trim();
+        if (pilotForm.audiencia.trim()) payload.audiencia = pilotForm.audiencia.trim();
+        if (pilotForm.marca_o_producto.trim()) {
+          payload.marca_o_producto = pilotForm.marca_o_producto.trim();
+        }
       }
 
       const res = await agentsApi.generateCampaignPilot(payload);
-      const draft = res?.resultado || res;
+      const baseDraft = res?.resultado || res;
+      const draft = {
+        ...baseDraft,
+        _modelo_texto: res?.model || res?.provider || 'deepseek-chat',
+      };
       setPilotDraft(draft);
       const firstChannel = String(draft?.resumen_piloto?.canales_recomendados?.[0] || '').toLowerCase();
       if (firstChannel.includes('facebook')) {
@@ -1076,6 +1084,20 @@ export default function CampaignsPage() {
                           {hex}
                         </span>
                       ))}
+                    </div>
+
+                    <div
+                      className="mono-cell"
+                      style={{
+                        fontSize: '0.7rem',
+                        color: 'rgba(245, 240, 230, 0.78)',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      IA Texto: {pilotDraft._modelo_texto || 'deepseek-chat'} · IA Imagen:{' '}
+                      {pilotDraft.pieza_visual?.imagen_ia_modelo ||
+                        '@cf/black-forest-labs/flux-1-schnell'}{' '}
+                      ({pilotDraft.pieza_visual?.imagen_ia_estado || 'ok'})
                     </div>
                   </div>
 

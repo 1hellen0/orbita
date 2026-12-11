@@ -102,11 +102,13 @@ async function runCampaignPilot({
     executor: async () => {
       const systemInstruction =
         'Eres el Arquitecto de Pilotos de Campaña de Órbita. ' +
-        'Si se proporciona contexto_texto (investigación previa o texto de chat), léelo con atención y extrae fielmente datos reales (precios, cuotas, promociones, regalos, marca, público) SIN inventar cifras ni descuentos inexistentes. Si falta nombre, genera un título adecuado a partir del texto. ' +
-        'Si se proporciona estilo_diseno (por ejemplo "Retro neón 80s", "Lujo dorado y negro", "Minimalista blanco", "Tropical colorido", "3D futurista" o cualquier estética), adapta libremente el diseño, la paleta de colores y el prompt de fotografía exactamente a ese estilo visual y al rubro de la campaña (NO te limites a presets fijos). ' +
+        'REGLA DE PRIORIDAD: Si se proporciona contexto_texto o estilo_diseno, estos MANDAN sobre cualquier otro campo secundario o previo. ' +
+        'Lee contexto_texto con total atención y extrae fielmente los datos reales del nuevo producto/marca (precios, cuotas, promociones, regalos, público) SIN inventar cifras ni arrastrar ejemplos pasados. Si falta nombre o difiere del contexto_texto, genera un título nuevo acorde al contexto_texto. ' +
+        'Si se proporciona estilo_diseno (por ejemplo "Retro neón 80s", "Lujo dorado y negro", "Minimalista blanco", "Tropical colorido", "3D futurista" o cualquier estética), adapta libremente el diseño, la paleta de colores y el prompt de fotografía exactamente a ese estilo visual y al rubro de la campaña. ' +
+        'En image_prompt_en traduce literalmente el producto/escena real de contexto_texto + el estilo_diseno pedido por el usuario (en inglés, detallado, fotorrealista o 3D según corresponda), incluyendo obligatoriamente "no text, no words, no letters". ' +
         'Responde ÚNICAMENTE con un objeto JSON válido (sin markdown) con las claves exactas: ' +
         'resumen_piloto: { titulo, propuesta_valor, tono, canales_recomendados (array) }, ' +
-        'pieza_visual: { formato ("Post IG 4:5" | "Story 9:16" | "Banner Web 16:9"), estilo_visual (etiqueta descriptiva como "minimal", "minimal_apple", "editorial", "vibrant", "luxury", "retro_neon", "custom", etc.), contraste_texto ("light" para texto claro sobre fondo/foto oscura, o "dark" para texto oscuro sobre fondo/foto clara), image_prompt_en (prompt detallado en inglés de fotografía publicitaria o escena 3D/editorial fiel al estilo_diseno y producto/marca, incluyendo obligatoriamente "no text, no words, no letters"), marca_visible, badge_oferta, titular_principal, subtitular, precio_o_gancho (precio o cuota real extraída del texto si existe, o gancho breve), beneficios (array de 2 a 3 viñetas cortas), cta, paleta_colores (array exacto de 3 hex válidos #RRGGBB acordes al estilo pedido: [fondo_principal, color_secundario, color_acento_cta]), copy_redes, visual_brief }, ' +
+        'pieza_visual: { formato ("Post IG 4:5" | "Story 9:16" | "Banner Web 16:9"), estilo_visual (etiqueta descriptiva como "minimal", "minimal_apple", "editorial", "vibrant", "luxury", "retro_neon", "custom", etc.), contraste_texto ("light" para texto claro sobre fondo/foto oscura, o "dark" para texto oscuro sobre fondo/foto clara), image_prompt_en, marca_visible, badge_oferta, titular_principal, subtitular, precio_o_gancho (precio o cuota real extraída del texto si existe, o gancho breve), beneficios (array de 2 a 3 viñetas cortas), cta, paleta_colores (array exacto de 3 hex válidos #RRGGBB acordes al estilo pedido: [fondo_principal, color_secundario, color_acento_cta]), copy_redes, visual_brief }, ' +
         'metas_proyectadas: array de 3 a 4 objetos { nombre_kpi, valor_objetivo (número), unidad }, ' +
         'cronograma_tareas: array de 4 a 5 objetos { titulo, descripcion, prioridad, dias_desde_inicio (número) }, ' +
         'consultas_geo_iniciales: array de 3 objetos { prompt_texto, plataforma_objetivo }.';
@@ -126,21 +128,32 @@ async function runCampaignPilot({
       const aiRes = await generateStructured({ prompt, systemInstruction });
       const parsed = safeParsePilotJson(aiRes.text, aiRes.data);
 
-      const effectiveNombre =
-        (nombre && nombre.trim()) ||
-        parsed.resumen_piloto?.titulo ||
-        parsed.pieza_visual?.titular_principal ||
-        'Campaña Piloto Órbita';
-      const effectiveObjetivo =
-        (objetivo && objetivo.trim()) ||
-        parsed.resumen_piloto?.propuesta_valor ||
-        'Impulsar conversiones con propuesta verificada';
+      const hasContexto = Boolean(contexto_texto && String(contexto_texto).trim());
+      const effectiveNombre = hasContexto
+        ? parsed.resumen_piloto?.titulo ||
+          parsed.pieza_visual?.titular_principal ||
+          (nombre && nombre.trim()) ||
+          'Campaña Piloto Órbita'
+        : (nombre && nombre.trim()) ||
+          parsed.resumen_piloto?.titulo ||
+          parsed.pieza_visual?.titular_principal ||
+          'Campaña Piloto Órbita';
+      const effectiveObjetivo = hasContexto
+        ? parsed.resumen_piloto?.propuesta_valor ||
+          (objetivo && objetivo.trim()) ||
+          'Impulsar conversiones con propuesta verificada'
+        : (objetivo && objetivo.trim()) ||
+          parsed.resumen_piloto?.propuesta_valor ||
+          'Impulsar conversiones con propuesta verificada';
       const effectiveAudiencia =
         (audiencia && audiencia.trim()) || 'Audiencia digital interesada';
-      const effectiveMarca =
-        (marca_o_producto && marca_o_producto.trim()) ||
-        parsed.pieza_visual?.marca_visible ||
-        effectiveNombre;
+      const effectiveMarca = hasContexto
+        ? parsed.pieza_visual?.marca_visible ||
+          (marca_o_producto && marca_o_producto.trim()) ||
+          effectiveNombre
+        : (marca_o_producto && marca_o_producto.trim()) ||
+          parsed.pieza_visual?.marca_visible ||
+          effectiveNombre;
 
       const resumen_piloto = {
         titulo: parsed.resumen_piloto?.titulo || effectiveNombre,
