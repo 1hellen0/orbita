@@ -143,7 +143,8 @@ export default function CampaignsPage() {
   const [aiResult, setAiResult] = useState(null);
   const [addedRecs, setAddedRecs] = useState({});
 
-  // Visual Campaign Pilot Builder state (persisted in localStorage across reloads)
+  // Visual Campaign Pilot Builder state (persisted in localStorage across navigation and reloads)
+  const [hydratedScope, setHydratedScope] = useState(null);
   const [showPilotBuilder, setShowPilotBuilder] = useState(() =>
     Boolean(readStoredJson(`orbita_pilot_open_${user?.organizacion_id || 'default'}`, false))
   );
@@ -162,19 +163,40 @@ export default function CampaignsPage() {
   );
   const pilotSvgRef = useRef(null);
 
+  // Hydrate from localStorage whenever orgScope settles, BEFORE any write effect can run
   useEffect(() => {
+    const storedOpen = readStoredJson(pilotOpenKey, null);
+    const storedForm = readStoredJson(pilotFormKey, null);
+    const storedDraft = readStoredJson(pilotDraftKey, null);
+    const storedChannel = readStoredJson(pilotChannelKey, null);
+
+    if (storedOpen !== null) setShowPilotBuilder(Boolean(storedOpen));
+    if (storedForm && typeof storedForm === 'object') {
+      setPilotForm({ ...DEFAULT_PILOT_FORM, ...storedForm });
+    }
+    if (storedDraft) setPilotDraft(storedDraft);
+    if (storedChannel) setActiveChannelPreview(storedChannel);
+
+    setHydratedScope(orgScope);
+  }, [orgScope, pilotOpenKey, pilotFormKey, pilotDraftKey, pilotChannelKey]);
+
+  useEffect(() => {
+    if (hydratedScope !== orgScope) return;
     writeStoredJson(pilotOpenKey, showPilotBuilder);
-  }, [pilotOpenKey, showPilotBuilder]);
+  }, [hydratedScope, orgScope, pilotOpenKey, showPilotBuilder]);
 
   useEffect(() => {
+    if (hydratedScope !== orgScope) return;
     writeStoredJson(pilotFormKey, pilotForm);
-  }, [pilotFormKey, pilotForm]);
+  }, [hydratedScope, orgScope, pilotFormKey, pilotForm]);
 
   useEffect(() => {
+    if (hydratedScope !== orgScope) return;
     writeStoredJson(pilotChannelKey, activeChannelPreview);
-  }, [pilotChannelKey, activeChannelPreview]);
+  }, [hydratedScope, orgScope, pilotChannelKey, activeChannelPreview]);
 
   useEffect(() => {
+    if (hydratedScope !== orgScope) return;
     if (!pilotDraft) {
       removeStoredKey(pilotDraftKey);
       return;
@@ -190,7 +212,7 @@ export default function CampaignsPage() {
         },
       });
     }
-  }, [pilotDraftKey, pilotDraft]);
+  }, [hydratedScope, orgScope, pilotDraftKey, pilotDraft]);
 
   const loadCampaigns = async () => {
     setLoading(true);
