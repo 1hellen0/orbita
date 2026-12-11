@@ -45,18 +45,29 @@ function readStoredJson(key, fallback) {
   }
 }
 
-function writeStoredJson(key, value) {
+// Borrador del Piloto Visual: clave fija. El valor lleva el id del usuario para que
+// una cuenta nunca vea el borrador de otra en el mismo navegador.
+const PILOT_BUILDER_STORAGE_KEY = 'orbita_pilot_builder_state_v1';
+
+function readPilotBuilderState(usuarioId) {
+  if (!usuarioId) return null;
+  const saved = readStoredJson(PILOT_BUILDER_STORAGE_KEY, null);
+  if (!saved || typeof saved !== 'object' || saved.usuario_id !== usuarioId) return null;
+  return saved;
+}
+
+function writePilotBuilderState(state) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(PILOT_BUILDER_STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch (_e) {
     return false;
   }
 }
 
-function removeStoredKey(key) {
+function clearPilotBuilderState() {
   try {
-    localStorage.removeItem(key);
+    localStorage.removeItem(PILOT_BUILDER_STORAGE_KEY);
   } catch (_e) {
     // ignore
   }
@@ -106,11 +117,7 @@ export default function CampaignsPage() {
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const canViewAudit = user?.rol === 'administrador' || user?.rol === 'auditor';
   const orgName = user?.organizacion_nombre || 'Mi organización';
-  const orgScope = user?.organizacion_id || 'default';
-  const pilotFormKey = `orbita_pilot_form_${orgScope}`;
-  const pilotDraftKey = `orbita_pilot_draft_${orgScope}`;
-  const pilotOpenKey = `orbita_pilot_open_${orgScope}`;
-  const pilotChannelKey = `orbita_pilot_channel_${orgScope}`;
+  const pilotUserId = user?.id || null;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -143,76 +150,52 @@ export default function CampaignsPage() {
   const [aiResult, setAiResult] = useState(null);
   const [addedRecs, setAddedRecs] = useState({});
 
-  // Visual Campaign Pilot Builder state (persisted in localStorage across navigation and reloads)
-  const [hydratedScope, setHydratedScope] = useState(null);
+  // Visual Campaign Pilot Builder state. Se restaura de forma síncrona desde la clave fija
+  // `orbita_pilot_builder_state_v1` (ligada al id del usuario), se guarda en cada cambio
+  // y solo se borra con "Limpiar borrador".
   const [showPilotBuilder, setShowPilotBuilder] = useState(() =>
-    Boolean(readStoredJson(`orbita_pilot_open_${user?.organizacion_id || 'default'}`, false))
+    Boolean(readPilotBuilderState(pilotUserId)?.showPilotBuilder)
   );
   const [pilotForm, setPilotForm] = useState(() => ({
     ...DEFAULT_PILOT_FORM,
-    ...(readStoredJson(`orbita_pilot_form_${user?.organizacion_id || 'default'}`, null) || {}),
+    ...(readPilotBuilderState(pilotUserId)?.pilotForm || {}),
   }));
-  const [pilotDraft, setPilotDraft] = useState(() =>
-    readStoredJson(`orbita_pilot_draft_${user?.organizacion_id || 'default'}`, null)
-  );
+  const [pilotDraft, setPilotDraft] = useState(() => readPilotBuilderState(pilotUserId)?.pilotDraft || null);
   const [pilotLoading, setPilotLoading] = useState(false);
   const [pilotSaving, setPilotSaving] = useState(false);
-  const [activeChannelPreview, setActiveChannelPreview] = useState(() =>
-    readStoredJson(`orbita_pilot_channel_${user?.organizacion_id || 'default'}`, 'instagram') ||
-    'instagram'
+  const [activeChannelPreview, setActiveChannelPreview] = useState(
+    () => readPilotBuilderState(pilotUserId)?.activeChannelPreview || 'instagram'
   );
   const pilotSvgRef = useRef(null);
-
-  // Hydrate from localStorage whenever orgScope settles, BEFORE any write effect can run
-  useEffect(() => {
-    const storedOpen = readStoredJson(pilotOpenKey, null);
-    const storedForm = readStoredJson(pilotFormKey, null);
-    const storedDraft = readStoredJson(pilotDraftKey, null);
-    const storedChannel = readStoredJson(pilotChannelKey, null);
-
-    if (storedOpen !== null) setShowPilotBuilder(Boolean(storedOpen));
-    if (storedForm && typeof storedForm === 'object') {
-      setPilotForm({ ...DEFAULT_PILOT_FORM, ...storedForm });
-    }
-    if (storedDraft) setPilotDraft(storedDraft);
-    if (storedChannel) setActiveChannelPreview(storedChannel);
-
-    setHydratedScope(orgScope);
-  }, [orgScope, pilotOpenKey, pilotFormKey, pilotDraftKey, pilotChannelKey]);
+  // Tras "Limpiar borrador" no se vuelve a escribir el estado en el mismo ciclo de render.
+  const skipPilotWriteRef = useRef(false);
 
   useEffect(() => {
-    if (hydratedScope !== orgScope) return;
-    writeStoredJson(pilotOpenKey, showPilotBuilder);
-  }, [hydratedScope, orgScope, pilotOpenKey, showPilotBuilder]);
-
-  useEffect(() => {
-    if (hydratedScope !== orgScope) return;
-    writeStoredJson(pilotFormKey, pilotForm);
-  }, [hydratedScope, orgScope, pilotFormKey, pilotForm]);
-
-  useEffect(() => {
-    if (hydratedScope !== orgScope) return;
-    writeStoredJson(pilotChannelKey, activeChannelPreview);
-  }, [hydratedScope, orgScope, pilotChannelKey, activeChannelPreview]);
-
-  useEffect(() => {
-    if (hydratedScope !== orgScope) return;
-    if (!pilotDraft) {
-      removeStoredKey(pilotDraftKey);
+    if (!pilotUserId) return;
+    if (skipPilotWriteRef.current) {
+      skipPilotWriteRef.current = false;
       return;
     }
-    const saved = writeStoredJson(pilotDraftKey, pilotDraft);
+    const state = {
+      version: 1,
+      usuario_id: pilotUserId,
+      showPilotBuilder,
+      pilotForm,
+      pilotDraft,
+      activeChannelPreview,
+    };
+    const saved = writePilotBuilderState(state);
     if (!saved && pilotDraft?.pieza_visual?.imagen_ia_url) {
-      // Fallback if base64 image exceeds localStorage quota
-      writeStoredJson(pilotDraftKey, {
-        ...pilotDraft,
-        pieza_visual: {
-          ...pilotDraft.pieza_visual,
-          imagen_ia_url: null,
+      // Si la imagen base64 supera la cuota de localStorage, se guarda el resto sin la imagen.
+      writePilotBuilderState({
+        ...state,
+        pilotDraft: {
+          ...pilotDraft,
+          pieza_visual: { ...pilotDraft.pieza_visual, imagen_ia_url: null },
         },
       });
     }
-  }, [hydratedScope, orgScope, pilotDraftKey, pilotDraft]);
+  }, [pilotUserId, showPilotBuilder, pilotForm, pilotDraft, activeChannelPreview]);
 
   const loadCampaigns = async () => {
     setLoading(true);
@@ -602,13 +585,13 @@ export default function CampaignsPage() {
     img.src = url;
   };
 
+  // Único punto que borra el borrador del piloto (botón "Limpiar borrador").
   const handleResetPilotDraft = () => {
+    skipPilotWriteRef.current = true;
     setPilotForm({ ...DEFAULT_PILOT_FORM });
     setPilotDraft(null);
     setActiveChannelPreview('instagram');
-    removeStoredKey(pilotFormKey);
-    removeStoredKey(pilotDraftKey);
-    removeStoredKey(pilotChannelKey);
+    clearPilotBuilderState();
   };
 
   const handleCommitPilot = async () => {
