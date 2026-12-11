@@ -300,4 +300,71 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
     expect(res.body.resultado.pieza_visual.beneficios).toHaveLength(3);
     expect(res.body.resultado.pieza_visual.paleta_colores).toHaveLength(3);
   });
+
+  test('analista envía estilo_diseno personalizado y moldea image_prompt_en, paleta_colores y contraste_texto', async () => {
+    aiProvider.generateStructured.mockResolvedValueOnce({
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      data: {
+        resumen_piloto: {
+          titulo: 'Noche Retro Neón',
+          propuesta_valor: 'Edición especial años 80 con sonido envolvente',
+          tono: 'Eléctrico y nostálgico',
+          canales_recomendados: ['Instagram', 'Facebook'],
+        },
+        pieza_visual: {
+          formato: 'Post IG 4:5',
+          estilo_visual: 'retro_neon',
+          contraste_texto: 'light',
+          image_prompt_en:
+            'Retro 80s neon synthwave headphones glowing in magenta and cyan studio lights, no text, no words, no letters',
+          marca_visible: 'SonicWave 80',
+          badge_oferta: 'EDICIÓN LIMITADA',
+          titular_principal: 'Sonido Retro Neón',
+          subtitular: 'Potencia 80s con tecnología actual',
+          precio_o_gancho: '$149.00 lanzamiento',
+          beneficios: ['Luces LED magenta y cian', 'Batería de 40 horas'],
+          cta: 'Comprar edición neón',
+          paleta_colores: ['#120428', '#00F5D4', '#FF2A85'],
+          copy_redes: 'Vuelve a los 80s con SonicWave.',
+          visual_brief: 'Estética retro neón con alto contraste.',
+        },
+        metas_proyectadas: [{ nombre_kpi: 'ventas', valor_objetivo: 200, unidad: 'unidades' }],
+        cronograma_tareas: [{ titulo: 'Lanzar reel neón', descripcion: 'Publicar en IG', prioridad: 'alta', dias_desde_inicio: 1 }],
+        consultas_geo_iniciales: [{ prompt_texto: 'Audífonos estilo retro neón', plataforma_objetivo: 'ChatGPT' }],
+      },
+      tokensEntrada: 180,
+      tokensSalida: 240,
+      latenciaMs: 410,
+    });
+    cloudflareImageClient.generateImage.mockResolvedValueOnce({
+      ok: true,
+      imageDataUrl: 'data:image/png;base64,bmVvbg==',
+      model: '@cf/black-forest-labs/flux-1-schnell',
+      reason: 'ok',
+    });
+    agentModel.createAiExecution.mockResolvedValueOnce({ id: 'exec-pilot-custom', estado: 'completada' });
+
+    const res = await request(app)
+      .post('/api/agents/campaign-pilot')
+      .set('Authorization', `Bearer ${signFor(analistaId, 'analista')}`)
+      .send({
+        contexto_texto: 'Lanzamiento de audífonos SonicWave 80 desde $149.00 con 40 horas de batería.',
+        estilo_diseno: 'Retro neón 80s con tonos magenta y cian',
+      });
+
+    expect(res.status).toBe(200);
+    const aiCallPrompt = JSON.parse(aiProvider.generateStructured.mock.calls[0][0].prompt);
+    expect(aiCallPrompt.estilo_diseno).toBe('Retro neón 80s con tonos magenta y cian');
+    expect(res.body.resultado.pieza_visual).toEqual(
+      expect.objectContaining({
+        estilo_visual: 'retro_neon',
+        contraste_texto: 'light',
+        paleta_colores: ['#120428', '#00F5D4', '#FF2A85'],
+        imagen_ia_estado: 'ok',
+      })
+    );
+    expect(res.body.resultado.pieza_visual.image_prompt_en).toContain('magenta and cyan');
+    expect(res.body.resultado.pieza_visual.image_prompt_en).toContain('no text');
+  });
 });
