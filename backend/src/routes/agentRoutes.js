@@ -107,6 +107,7 @@ router.post(
   validateBody([
     { field: 'contexto_texto', required: false, type: 'string', minLength: 10, maxLength: 15000 },
     { field: 'estilo_diseno', required: false, type: 'string', maxLength: 500 },
+    { field: 'producto_imagen_url', required: false, type: 'string', maxLength: 2500000 },
     { field: 'nombre', required: false, type: 'string', minLength: 2, maxLength: 180 },
     { field: 'objetivo', required: false, type: 'string', minLength: 3 },
     { field: 'audiencia', required: false, type: 'string', minLength: 2 },

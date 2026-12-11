@@ -1,6 +1,7 @@
 const { generateStructured } = require('../ai/aiProvider');
 const { runAgent } = require('../ai/agentRunner');
 const cloudflareImageClient = require('../integrations/cloudflareImageClient');
+const organizationModel = require('../../models/organizationModel');
 
 function safeParsePilotJson(rawText, dataObj) {
   if (dataObj && typeof dataObj === 'object') {
@@ -79,6 +80,7 @@ async function runCampaignPilot({
   usuarioId,
   contexto_texto = '',
   estilo_diseno = '',
+  producto_imagen_url = '',
   nombre = '',
   objetivo = '',
   audiencia = '',
@@ -87,6 +89,13 @@ async function runCampaignPilot({
   duracion_dias = 30,
   marca_o_producto = '',
 }) {
+  const cleanProductPhoto =
+    typeof producto_imagen_url === 'string' &&
+    /^(data:image\/(png|jpeg|jpg|webp);base64,|https?:\/\/)/i.test(producto_imagen_url.trim())
+      ? producto_imagen_url.trim()
+      : '';
+  const hasProductPhoto = Boolean(cleanProductPhoto);
+
   return runAgent({
     organizacionId,
     usuarioId,
@@ -98,11 +107,17 @@ async function runCampaignPilot({
       duracion_dias,
       estilo_diseno: estilo_diseno || null,
       con_contexto_texto: Boolean(contexto_texto && String(contexto_texto).trim()),
+      con_foto_producto: hasProductPhoto,
     },
     executor: async () => {
+      const orgBrandRow = await organizationModel.getBrandBook(organizacionId).catch(() => null);
+      const libroMarca = orgBrandRow?.libro_marca_json || null;
+
       const systemInstruction =
         'Eres el Arquitecto de Pilotos de Campaña de Órbita. ' +
         'REGLA DE PRIORIDAD: Si se proporciona contexto_texto o estilo_diseno, estos MANDAN sobre cualquier otro campo secundario o previo. ' +
+        'Si se proporciona libro_marca de la organización, respeta sus colores (colores_hex), tipografía, tono de voz y lineamientos de marca, salvo que el usuario pida otro estilo explícito en estilo_diseno. ' +
+        'Si tiene_foto_producto es true, el usuario ya subió una fotografía real de su producto; genera el titular, oferta, beneficios, paleta armonizada y CTA alrededor de esa foto real. ' +
         'Lee contexto_texto con total atención y extrae fielmente los datos reales del nuevo producto/marca (precios, cuotas, promociones, regalos, público) SIN inventar cifras ni arrastrar ejemplos pasados. Si falta nombre o difiere del contexto_texto, genera un título nuevo acorde al contexto_texto. ' +
         'Si se proporciona estilo_diseno (por ejemplo "Retro neón 80s", "Lujo dorado y negro", "Minimalista blanco", "Tropical colorido", "3D futurista" o cualquier estética), adapta libremente el diseño, la paleta de colores y el prompt de fotografía exactamente a ese estilo visual y al rubro de la campaña. ' +
         'En image_prompt_en traduce literalmente el producto/escena real de contexto_texto + el estilo_diseno pedido por el usuario (en inglés, detallado, fotorrealista o 3D según corresponda), incluyendo obligatoriamente "no text, no words, no letters". ' +
@@ -116,6 +131,8 @@ async function runCampaignPilot({
       const prompt = JSON.stringify({
         contexto_texto: contexto_texto || null,
         estilo_diseno: estilo_diseno || null,
+        tiene_foto_producto: hasProductPhoto,
+        libro_marca: libroMarca,
         nombre: nombre || null,
         objetivo: objetivo || null,
         audiencia: audiencia || null,
@@ -190,7 +207,14 @@ async function runCampaignPilot({
         ? basePromptEn
         : `${basePromptEn}, no text, no words, no letters`;
 
-      const imgRes = await cloudflareImageClient.generateImage(image_prompt_en);
+      const imgRes = hasProductPhoto
+        ? {
+            ok: true,
+            imageDataUrl: cleanProductPhoto,
+            model: 'producto_subido',
+            reason: 'custom_product',
+          }
+        : await cloudflareImageClient.generateImage(image_prompt_en);
 
       const pieza_visual = {
         formato: parsed.pieza_visual?.formato || 'Post IG 4:5',
@@ -198,8 +222,12 @@ async function runCampaignPilot({
         contraste_texto,
         image_prompt_en,
         imagen_ia_url: imgRes?.imageDataUrl || null,
-        imagen_ia_modelo: cloudflareImageClient.MODEL_ID,
-        imagen_ia_estado: imgRes?.ok ? 'ok' : imgRes?.reason || 'unavailable',
+        imagen_ia_modelo: hasProductPhoto ? 'producto_subido' : cloudflareImageClient.MODEL_ID,
+        imagen_ia_estado: hasProductPhoto
+          ? 'custom_product'
+          : imgRes?.ok
+            ? 'ok'
+            : imgRes?.reason || 'unavailable',
         marca_visible: parsed.pieza_visual?.marca_visible || effectiveMarca,
         badge_oferta:
           parsed.pieza_visual?.badge_oferta !== undefined
