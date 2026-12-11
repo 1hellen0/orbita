@@ -44,11 +44,21 @@ async function generateImage(prompt, options = {}) {
     });
 
     if (!response.ok) {
+      let detail = '';
+      try {
+        if (typeof response.json === 'function') {
+          const errBody = await response.json();
+          const msg = errBody?.errors?.[0]?.message || errBody?.error || '';
+          if (msg) detail = String(msg).replace(/\s+/g, ' ').trim().slice(0, 120);
+        }
+      } catch (_e) {
+        detail = '';
+      }
       return {
         ok: false,
         imageDataUrl: null,
         model: MODEL_ID,
-        reason: `http_${response.status}`,
+        reason: detail ? `http_${response.status}: ${detail}` : `http_${response.status}`,
       };
     }
 
@@ -70,6 +80,7 @@ async function generateImage(prompt, options = {}) {
         ok: true,
         imageDataUrl: `data:${mime};base64,${base64}`,
         model: MODEL_ID,
+        reason: 'ok',
       };
     }
 
@@ -92,6 +103,7 @@ async function generateImage(prompt, options = {}) {
       ok: true,
       imageDataUrl,
       model: MODEL_ID,
+      reason: 'ok',
     };
   } catch (err) {
     return {

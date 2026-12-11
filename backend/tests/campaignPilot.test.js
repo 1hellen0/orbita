@@ -290,6 +290,7 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
         estilo_visual: 'minimal_apple',
         imagen_ia_url: 'data:image/png;base64,ZmFrZQ==',
         imagen_ia_modelo: '@cf/black-forest-labs/flux-1-schnell',
+        imagen_ia_estado: 'ok',
         marca_visible: 'iShop Costa Rica',
         badge_oferta: '24 MESES SIN INTERESES',
         precio_o_gancho: '$1,189.00 o $49.54/mes',
