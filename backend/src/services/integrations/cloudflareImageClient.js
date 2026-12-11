@@ -38,7 +38,7 @@ async function generateImage(prompt, options = {}) {
       },
       body: JSON.stringify({
         prompt: cleanPrompt,
-        steps: 4,
+        steps: 8,
       }),
       signal: controller.signal,
     });
