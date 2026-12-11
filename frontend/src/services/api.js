@@ -19,7 +19,14 @@ export function clearSessionStorage() {
 
 export async function apiRequest(
   path,
-  { method = 'GET', body, token, headers = {}, skipUnauthorizedHandler = false } = {}
+  {
+    method = 'GET',
+    body,
+    token,
+    headers = {},
+    skipUnauthorizedHandler = false,
+    timeoutMs = 55000,
+  } = {}
 ) {
   const authToken = token !== undefined ? token : getStoredToken();
   const reqHeaders = {
@@ -31,20 +38,34 @@ export async function apiRequest(
     reqHeaders.Authorization = `Bearer ${authToken}`;
   }
 
+  const controller = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers: reqHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
-  } catch (_networkErr) {
+  } catch (networkErr) {
+    if (networkErr?.name === 'AbortError') {
+      const err = new Error(
+        'La solicitud tardó demasiado (más de 55s). Intenta de nuevo en unos segundos.'
+      );
+      err.status = 408;
+      err.isTimeout = true;
+      throw err;
+    }
     const err = new Error(
       'No se pudo conectar con el servidor de Órbita. Verifica que el backend esté activo.'
     );
     err.status = 0;
     err.isNetworkError = true;
     throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   let data = null;

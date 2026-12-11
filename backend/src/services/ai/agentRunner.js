@@ -7,6 +7,9 @@ function sanitizeParams(params) {
   delete copy.password;
   delete copy.token;
   delete copy.apiKey;
+  if (typeof copy.producto_imagen_url === 'string' && copy.producto_imagen_url.length > 0) {
+    copy.producto_imagen_url = '[imagen_adjunta]';
+  }
   return copy;
 }
 
