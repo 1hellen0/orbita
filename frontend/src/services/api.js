@@ -98,6 +98,7 @@ export const campaignsApi = {
   listMetrics: (id) => api.get(`/campaigns/${id}/metrics`),
   createMetric: (id, payload) => api.post(`/campaigns/${id}/metrics`, payload),
   listAlerts: (id) => api.get(`/campaigns/${id}/alerts`),
+  listAnalysis: (id) => api.get(`/campaigns/${id}/analysis`),
   updateAlertStatus: (alertId, estado) => api.patch(`/alerts/${alertId}/status`, { estado }),
   getTeamWorkload: () => api.get('/campaigns/team-workload'),
   commitPilot: (payload) => api.post('/campaigns/pilot-commit', payload),
