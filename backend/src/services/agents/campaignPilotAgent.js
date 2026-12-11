@@ -117,7 +117,7 @@ async function runCampaignPilot({
         'Eres el Arquitecto de Pilotos de Campaña de Órbita. ' +
         'REGLA DE PRIORIDAD: Si se proporciona contexto_texto o estilo_diseno, estos MANDAN sobre cualquier otro campo secundario o previo. ' +
         'Si se proporciona libro_marca de la organización, respeta sus colores (colores_hex), tipografía, tono de voz y lineamientos de marca, salvo que el usuario pida otro estilo explícito en estilo_diseno. ' +
-        'Si tiene_foto_producto es true, el usuario ya subió una fotografía real de su producto; genera el titular, oferta, beneficios, paleta armonizada y CTA alrededor de esa foto real. ' +
+        'Si tiene_foto_producto es true, el usuario ya subió una fotografía real de su producto; genera el titular, oferta, beneficios, paleta armonizada y CTA alrededor de esa foto real, y devuelve además background_prompt_en (en inglés, escena/fondo publicitario limpio acorde al estilo_diseno, sin texto y sin dibujar otro producto encima: "abstract studio backdrop, clean lighting, no text, no words, no letters, no products"). ' +
         'Lee contexto_texto con total atención y extrae fielmente los datos reales del nuevo producto/marca (precios, cuotas, promociones, regalos, público) SIN inventar cifras ni arrastrar ejemplos pasados. Si falta nombre o difiere del contexto_texto, genera un título nuevo acorde al contexto_texto. ' +
         'Si se proporciona estilo_diseno (por ejemplo "Retro neón 80s", "Lujo dorado y negro", "Minimalista blanco", "Tropical colorido", "3D futurista" o cualquier estética), adapta libremente el diseño, la paleta de colores y el prompt de fotografía exactamente a ese estilo visual y al rubro de la campaña. ' +
         'En image_prompt_en traduce literalmente el producto/escena real de contexto_texto + el estilo_diseno pedido por el usuario (en inglés, detallado, fotorrealista o 3D según corresponda), incluyendo obligatoriamente "no text, no words, no letters". ' +
@@ -207,20 +207,42 @@ async function runCampaignPilot({
         ? basePromptEn
         : `${basePromptEn}, no text, no words, no letters`;
 
-      const imgRes = hasProductPhoto
-        ? {
-            ok: true,
-            imageDataUrl: cleanProductPhoto,
-            model: 'producto_subido',
-            reason: 'custom_product',
-          }
-        : await cloudflareImageClient.generateImage(image_prompt_en);
+      const rawBgPromptEn = String(parsed.pieza_visual?.background_prompt_en || '').trim();
+      const baseBgPromptEn =
+        rawBgPromptEn ||
+        `Clean commercial studio backdrop and soft ambient lighting${estilo_diseno ? `, visual style: ${estilo_diseno}` : ''}, no products`;
+      const background_prompt_en = baseBgPromptEn.toLowerCase().includes('no text')
+        ? baseBgPromptEn
+        : `${baseBgPromptEn}, no text, no words, no letters, no products`;
+
+      let imgRes;
+      let fondo_ia_url = null;
+      if (hasProductPhoto) {
+        imgRes = {
+          ok: true,
+          imageDataUrl: cleanProductPhoto,
+          model: 'producto_subido',
+          reason: 'custom_product',
+        };
+        try {
+          const bgRes = await cloudflareImageClient.generateImage(background_prompt_en, {
+            timeoutMs: 12000,
+          });
+          fondo_ia_url = bgRes?.ok && bgRes?.imageDataUrl ? bgRes.imageDataUrl : null;
+        } catch (_bgErr) {
+          fondo_ia_url = null;
+        }
+      } else {
+        imgRes = await cloudflareImageClient.generateImage(image_prompt_en);
+      }
 
       const pieza_visual = {
         formato: parsed.pieza_visual?.formato || 'Post IG 4:5',
         estilo_visual,
         contraste_texto,
         image_prompt_en,
+        ...(hasProductPhoto ? { background_prompt_en } : {}),
+        fondo_ia_url,
         imagen_ia_url: imgRes?.imageDataUrl || null,
         imagen_ia_modelo: hasProductPhoto ? 'producto_subido' : cloudflareImageClient.MODEL_ID,
         imagen_ia_estado: hasProductPhoto

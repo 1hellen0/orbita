@@ -244,6 +244,7 @@ export default function CampaignsPage() {
   const [activeChannelPreview, setActiveChannelPreview] = useState(
     () => readPilotBuilderState(pilotUserId)?.activeChannelPreview || 'instagram'
   );
+  const [layoutOverride, setLayoutOverride] = useState('auto');
   const pilotSvgRef = useRef(null);
   // Tras "Limpiar borrador" no se vuelve a escribir el estado en el mismo ciclo de render.
   const skipPilotWriteRef = useRef(false);
@@ -1655,6 +1656,45 @@ export default function CampaignsPage() {
                       ))}
                     </div>
 
+                    <div
+                      style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                      role="group"
+                      aria-label="Formato de composición visual"
+                    >
+                      {[
+                        { key: 'auto', label: 'Auto por red' },
+                        { key: 'vitrina', label: 'Vitrina' },
+                        { key: 'split', label: 'Split Editorial' },
+                        { key: 'hero', label: 'Hero Web' },
+                        { key: 'fondo', label: 'Fondo completo' },
+                      ].map((ly) => (
+                        <button
+                          key={ly.key}
+                          type="button"
+                          className="pill"
+                          aria-pressed={layoutOverride === ly.key}
+                          onClick={() => setLayoutOverride(ly.key)}
+                          style={{
+                            cursor: 'pointer',
+                            fontSize: '0.72rem',
+                            padding: '4px 10px',
+                            border: '1px solid rgba(245, 240, 230, 0.35)',
+                            background:
+                              layoutOverride === ly.key
+                                ? 'var(--lila-suave)'
+                                : 'rgba(245, 240, 230, 0.1)',
+                            color:
+                              layoutOverride === ly.key
+                                ? 'var(--tinta-oscura)'
+                                : 'var(--papel-calido)',
+                            fontWeight: layoutOverride === ly.key ? 700 : 500,
+                          }}
+                        >
+                          {ly.label}
+                        </button>
+                      ))}
+                    </div>
+
                     {(() => {
                       const pv = pilotDraft.pieza_visual || {};
                       const brandName = pv.marca_visible || 'Órbita';
@@ -1684,6 +1724,8 @@ export default function CampaignsPage() {
                                 ref={pilotSvgRef}
                                 pieza={pv}
                                 formatoOverride="Post IG 4:5"
+                                platform="instagram"
+                                layoutOverride={layoutOverride}
                               />
                             </div>
 
@@ -1727,6 +1769,8 @@ export default function CampaignsPage() {
                                 ref={pilotSvgRef}
                                 pieza={pv}
                                 formatoOverride="Banner Web 16:9"
+                                platform="facebook"
+                                layoutOverride={layoutOverride}
                               />
                             </div>
 
@@ -1764,6 +1808,8 @@ export default function CampaignsPage() {
                               ref={pilotSvgRef}
                               pieza={pv}
                               formatoOverride="Banner Web 16:9"
+                              platform="web"
+                              layoutOverride={layoutOverride}
                             />
                           </div>
                         </div>
