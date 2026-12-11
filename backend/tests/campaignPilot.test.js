@@ -22,6 +22,11 @@ jest.mock('../src/services/integrations/cloudflareImageClient', () => ({
   MODEL_ID: '@cf/black-forest-labs/flux-1-schnell',
   generateImage: jest.fn(),
 }));
+jest.mock('pdf-parse', () =>
+  jest.fn(async () => ({
+    text: 'Libro de Marca Oficial Cafe Bruma. Colores #3B2A1E #E8DCC8 #B5651D. Tipografia Faustina. Tono calido artesanal.',
+  }))
+);
 
 const db = require('../src/config/db');
 const aiProvider = require('../src/services/ai/aiProvider');
@@ -468,6 +473,70 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
         imagen_ia_modelo: 'producto_subido',
         imagen_ia_estado: 'custom_product',
         marca_visible: 'Café Bruma',
+      })
+    );
+  });
+
+  test('POST /api/organizations/brand-book/pdf extrae identidad desde PDF, guarda en BD y bloquea cliente/auditor con 403', async () => {
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion')) {
+        const uid = params[0];
+        const map = {
+          [adminId]: 'administrador',
+          [clienteId]: 'cliente',
+          [auditorId]: 'auditor',
+        };
+        return {
+          rows: [{ id: 'm-1', organizacion_id: orgId, usuario_id: uid, rol: map[uid] || 'cliente', activo: true }],
+        };
+      }
+      if (sql.includes('UPDATE organizaciones')) {
+        return { rows: [{ id: orgId, nombre: 'Órbita Demo', libro_marca_json: JSON.parse(params[1]) }] };
+      }
+      return { rows: [] };
+    });
+
+    const fakePdfBase64 = Buffer.from('%PDF-1.4 fake content').toString('base64');
+
+    for (const [uid, rol] of [
+      [clienteId, 'cliente'],
+      [auditorId, 'auditor'],
+    ]) {
+      const forbidden = await request(app)
+        .post('/api/organizations/brand-book/pdf')
+        .set('Authorization', `Bearer ${signFor(uid, rol)}`)
+        .send({ filename: 'manual.pdf', pdfBase64: fakePdfBase64 });
+      expect(forbidden.status).toBe(403);
+    }
+
+    aiProvider.generateStructured.mockResolvedValueOnce({
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      data: {
+        nombre_marca: 'Café Bruma',
+        colores_hex: ['#3B2A1E', '#E8DCC8', '#B5651D'],
+        tipografia: 'Faustina',
+        tono_voz: 'Cálido artesanal',
+        lineamientos: 'Fotografía natural y mensajes claros.',
+      },
+    });
+
+    const res = await request(app)
+      .post('/api/organizations/brand-book/pdf')
+      .set('Authorization', `Bearer ${signFor(adminId, 'administrador')}`)
+      .send({
+        filename: 'Libro_Marca_Cafe_Bruma.pdf',
+        pdfBase64: `data:application/pdf;base64,${fakePdfBase64}`,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.libro_marca).toEqual(
+      expect.objectContaining({
+        nombre_marca: 'Café Bruma',
+        colores_hex: ['#3B2A1E', '#E8DCC8', '#B5651D'],
+        tipografia: 'Faustina',
+        pdf_nombre: 'Libro_Marca_Cafe_Bruma.pdf',
       })
     );
   });

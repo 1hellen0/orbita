@@ -3,6 +3,7 @@ const organizationController = require('../controllers/organizationController');
 const { authJwt } = require('../middlewares/authJwt');
 const { requireRole } = require('../middlewares/requireRole');
 const { requireOrgMembership } = require('../middlewares/requireOrgMembership');
+const { validateBody } = require('../middlewares/validateRequest');
 
 const router = express.Router();
 
@@ -23,6 +24,18 @@ router.put(
   requireRole(...WRITE_ROLES),
   requireOrgMembership,
   organizationController.updateBrandBook
+);
+
+router.post(
+  '/organizations/brand-book/pdf',
+  authJwt,
+  requireOrgMembership,
+  requireRole(...WRITE_ROLES),
+  validateBody([
+    { field: 'pdfBase64', required: true, type: 'string', minLength: 10 },
+    { field: 'filename', required: false, type: 'string', maxLength: 200 },
+  ]),
+  organizationController.uploadBrandBookPdf
 );
 
 module.exports = router;
