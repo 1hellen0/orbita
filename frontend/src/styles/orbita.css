@@ -3230,84 +3230,6 @@ img {
   padding: 1px 7px;
 }
 
-.pilot-photo-chevron {
-  transition: transform 0.2s ease;
-}
-
-.pilot-photo-chevron.open {
-  transform: rotate(180deg);
-}
-
-.pilot-photo-collapse {
-  margin-top: 8px;
-  padding-top: 14px;
-  border-top: 1.5px solid var(--outline-variant);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pilot-photo-dropzone {
-  width: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  background: var(--papel-calido);
-  border: 2px dashed var(--verde-esmeralda);
-  border-radius: 12px;
-  padding: 14px 16px;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.pilot-photo-dropzone:hover,
-.pilot-photo-dropzone.dragging {
-  background: var(--surface-low);
-}
-
-.pilot-photo-drop-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  background: var(--verde-esmeralda);
-  color: var(--papel-calido);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.pilot-photo-drop-text {
-  flex: 1 1 220px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.pilot-photo-drop-text strong {
-  font-size: 0.88rem;
-  color: var(--tinta-oscura);
-}
-
-.pilot-photo-drop-text span {
-  font-size: 0.78rem;
-  color: var(--on-surface-variant);
-}
-
-.pilot-photo-choose-pill {
-  background: var(--papel-calido);
-  color: var(--tinta-oscura);
-  border: 1.5px solid var(--tinta-oscura);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .pilot-photo-preview-card {
   width: 100%;
   box-sizing: border-box;
@@ -3356,25 +3278,25 @@ img {
   color: var(--verde-esmeralda);
 }
 
-.pilot-photo-collapse-foot {
-  display: flex;
-  justify-content: flex-end;
-}
+@media (max-width: 640px) {
+  .pilot-context-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-.pilot-photo-hide-link {
-  background: transparent;
-  border: none;
-  padding: 0;
-  font-family: var(--font-body);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--on-surface-variant);
-  text-decoration: underline;
-  cursor: pointer;
-}
+  .pilot-photo-trigger {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: center;
+  }
 
-.pilot-photo-hide-link:hover {
-  color: var(--tinta-oscura);
+  .pilot-photo-preview-card {
+    padding: 10px 12px;
+  }
+
+  .pilot-photo-preview-info {
+    flex: 1 1 140px;
+  }
 }
 
 .pilot-svg-frame {
