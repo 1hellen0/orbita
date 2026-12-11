@@ -150,4 +150,9 @@ export const governanceApi = {
   },
 };
 
+export const organizationsApi = {
+  getBrandBook: () => api.get('/organizations/brand-book'),
+  updateBrandBook: (payload) => api.put('/organizations/brand-book', payload),
+};
+
 export { TOKEN_KEY, USER_KEY };

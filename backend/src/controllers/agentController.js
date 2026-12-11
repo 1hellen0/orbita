@@ -153,6 +153,7 @@ async function runCampaignPilot(req, res, next) {
       usuarioId: req.user.sub,
       contexto_texto: req.body.contexto_texto || '',
       estilo_diseno: req.body.estilo_diseno || '',
+      producto_imagen_url: req.body.producto_imagen_url || '',
       nombre: req.body.nombre || '',
       objetivo: req.body.objetivo || '',
       audiencia: req.body.audiencia || '',
