@@ -455,6 +455,12 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
       tokensSalida: 220,
       latenciaMs: 390,
     });
+    cloudflareImageClient.generateImage.mockResolvedValueOnce({
+      ok: true,
+      imageDataUrl: 'data:image/png;base64,Zm9uZG8=',
+      model: '@cf/black-forest-labs/flux-1-schnell',
+      reason: 'ok',
+    });
     agentModel.createAiExecution.mockResolvedValueOnce({ id: 'exec-pilot-photo', estado: 'completada' });
 
     const res = await request(app)
@@ -466,10 +472,14 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
       });
 
     expect(res.status).toBe(200);
-    expect(cloudflareImageClient.generateImage).not.toHaveBeenCalled();
+    expect(cloudflareImageClient.generateImage).toHaveBeenCalledWith(
+      expect.stringContaining('no text'),
+      { timeoutMs: 12000 }
+    );
     expect(res.body.resultado.pieza_visual).toEqual(
       expect.objectContaining({
         imagen_ia_url: productDataUri,
+        fondo_ia_url: 'data:image/png;base64,Zm9uZG8=',
         imagen_ia_modelo: 'producto_subido',
         imagen_ia_estado: 'custom_product',
         marca_visible: 'Café Bruma',
