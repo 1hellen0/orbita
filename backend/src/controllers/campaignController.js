@@ -173,6 +173,15 @@ async function commitPilot(req, res, next) {
   }
 }
 
+async function listAnalyses(req, res, next) {
+  try {
+    const items = await campaignService.listAnalyses(orgId(req), req.params.id);
+    return res.status(200).json({ items });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -187,6 +196,7 @@ module.exports = {
   recordMetric,
   listAlerts,
   updateAlertStatus,
+  listAnalyses,
   getTeamWorkload,
   commitPilot,
 };
