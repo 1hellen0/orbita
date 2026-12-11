@@ -262,6 +262,10 @@ async function commitPilot({
   });
 }
 
+async function listAnalyses(organizacionId, campanaId) {
+  return campaignModel.listCampaignAnalyses(organizacionId, campanaId);
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -277,6 +281,7 @@ module.exports = {
   calculateKpiDeviation,
   listAlerts,
   updateAlertStatus,
+  listAnalyses,
   getTeamWorkload,
   commitPilot,
 };

@@ -108,6 +108,7 @@ router.post(
 );
 
 router.get('/campaigns/:id/alerts', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.listAlerts);
+router.get('/campaigns/:id/analysis', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.listAnalyses);
 router.patch(
   '/alerts/:alertId/status',
   authJwt,

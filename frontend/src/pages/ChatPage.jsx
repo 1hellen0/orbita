@@ -141,17 +141,32 @@ export default function ChatPage() {
   const canSaveReport = user?.rol === 'administrador' || user?.rol === 'analista';
   const canChat = !isAuditor;
   const orgName = user?.organizacion_nombre || 'Mi organización';
+  const orgScope = user?.organizacion_id || 'default';
+  const activeConvStorageKey = `orbita_chat_active_conv_${orgScope}`;
+  const draftInputStorageKey = `orbita_chat_draft_${orgScope}`;
 
   const [campaigns, setCampaigns] = useState([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [conversations, setConversations] = useState([]);
-  const [activeConvId, setActiveConvId] = useState(null);
+  const [activeConvId, setActiveConvId] = useState(() => {
+    try {
+      return localStorage.getItem(`orbita_chat_active_conv_${user?.organizacion_id || 'default'}`) || null;
+    } catch (_e) {
+      return null;
+    }
+  });
   const [messages, setMessages] = useState([]);
   const [loadingInit, setLoadingInit] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
 
   const [mode, setMode] = useState(() => (canUseAgents ? 'market' : 'chat')); // 'market' (Agente 1 + Tavily) | 'chat' (Agente 7)
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => {
+    try {
+      return localStorage.getItem(`orbita_chat_draft_${user?.organizacion_id || 'default'}`) || '';
+    } catch (_e) {
+      return '';
+    }
+  });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
@@ -195,7 +210,18 @@ export default function ChatPage() {
         }
         setConversations(convList);
         if (convList.length > 0) {
-          setActiveConvId(convList[0].id);
+          let preferredId = null;
+          try {
+            const savedId = localStorage.getItem(activeConvStorageKey);
+            if (savedId && convList.some((c) => c.id === savedId)) {
+              preferredId = savedId;
+            }
+          } catch (_e) {
+            preferredId = null;
+          }
+          setActiveConvId(preferredId || convList[0].id);
+        } else {
+          setActiveConvId(null);
         }
       } catch (err) {
         if (active) setError(err.message || 'No se pudo cargar el chat de marketing.');
@@ -208,7 +234,29 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeConvStorageKey]);
+
+  useEffect(() => {
+    try {
+      if (activeConvId) {
+        localStorage.setItem(activeConvStorageKey, activeConvId);
+      }
+    } catch (_e) {
+      // ignore storage errors
+    }
+  }, [activeConvId, activeConvStorageKey]);
+
+  useEffect(() => {
+    try {
+      if (input) {
+        localStorage.setItem(draftInputStorageKey, input);
+      } else {
+        localStorage.removeItem(draftInputStorageKey);
+      }
+    } catch (_e) {
+      // ignore storage errors
+    }
+  }, [input, draftInputStorageKey]);
 
   useEffect(() => {
     let active = true;

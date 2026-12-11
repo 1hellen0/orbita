@@ -509,6 +509,17 @@ async function commitPilotTransaction({
   }
 }
 
+async function listCampaignAnalyses(organizacionId, campanaId) {
+  const res = await db.query(
+    `SELECT id, organizacion_id, campana_id, tipo, resumen, recomendaciones, creado_por, creado_en
+     FROM analisis_campana
+     WHERE organizacion_id = $1 AND campana_id = $2
+     ORDER BY creado_en DESC`,
+    [organizacionId, campanaId]
+  );
+  return res.rows;
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -527,6 +538,7 @@ module.exports = {
   createAlertIdempotent,
   listAlertsByCampaign,
   updateAlertStatus,
+  listCampaignAnalyses,
   getTeamWorkloadData,
   commitPilotTransaction,
 };

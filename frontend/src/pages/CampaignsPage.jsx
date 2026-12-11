@@ -25,6 +25,43 @@ import { campaignsApi, agentsApi } from '../services/api';
 
 const STATES = ['borrador', 'planificacion', 'activa', 'pausada', 'completada'];
 
+const DEFAULT_PILOT_FORM = {
+  contexto_texto: '',
+  nombre: '',
+  objetivo: '',
+  audiencia: '',
+  marca_o_producto: '',
+  canales: 'Instagram, LinkedIn, Blog / GEO',
+  presupuesto: '',
+  duracion_dias: 30,
+};
+
+function readStoredJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (_e) {
+    return fallback;
+  }
+}
+
+function writeStoredJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+
+function removeStoredKey(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch (_e) {
+    // ignore
+  }
+}
+
 function isUpcoming(estado) {
   return estado === 'borrador' || estado === 'planificacion';
 }
@@ -69,6 +106,11 @@ export default function CampaignsPage() {
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const canViewAudit = user?.rol === 'administrador' || user?.rol === 'auditor';
   const orgName = user?.organizacion_nombre || 'Mi organización';
+  const orgScope = user?.organizacion_id || 'default';
+  const pilotFormKey = `orbita_pilot_form_${orgScope}`;
+  const pilotDraftKey = `orbita_pilot_draft_${orgScope}`;
+  const pilotOpenKey = `orbita_pilot_open_${orgScope}`;
+  const pilotChannelKey = `orbita_pilot_channel_${orgScope}`;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,6 +126,7 @@ export default function CampaignsPage() {
   const [goals, setGoals] = useState([]);
   const [metrics, setMetrics] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [savedPilotAnalysis, setSavedPilotAnalysis] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Forms
@@ -100,23 +143,54 @@ export default function CampaignsPage() {
   const [aiResult, setAiResult] = useState(null);
   const [addedRecs, setAddedRecs] = useState({});
 
-  // Visual Campaign Pilot Builder state
-  const [showPilotBuilder, setShowPilotBuilder] = useState(false);
-  const [pilotForm, setPilotForm] = useState({
-    contexto_texto: '',
-    nombre: '',
-    objetivo: '',
-    audiencia: '',
-    marca_o_producto: '',
-    canales: 'Instagram, LinkedIn, Blog / GEO',
-    presupuesto: '',
-    duracion_dias: 30,
-  });
-  const [pilotDraft, setPilotDraft] = useState(null);
+  // Visual Campaign Pilot Builder state (persisted in localStorage across reloads)
+  const [showPilotBuilder, setShowPilotBuilder] = useState(() =>
+    Boolean(readStoredJson(`orbita_pilot_open_${user?.organizacion_id || 'default'}`, false))
+  );
+  const [pilotForm, setPilotForm] = useState(() => ({
+    ...DEFAULT_PILOT_FORM,
+    ...(readStoredJson(`orbita_pilot_form_${user?.organizacion_id || 'default'}`, null) || {}),
+  }));
+  const [pilotDraft, setPilotDraft] = useState(() =>
+    readStoredJson(`orbita_pilot_draft_${user?.organizacion_id || 'default'}`, null)
+  );
   const [pilotLoading, setPilotLoading] = useState(false);
   const [pilotSaving, setPilotSaving] = useState(false);
-  const [activeChannelPreview, setActiveChannelPreview] = useState('instagram');
+  const [activeChannelPreview, setActiveChannelPreview] = useState(() =>
+    readStoredJson(`orbita_pilot_channel_${user?.organizacion_id || 'default'}`, 'instagram') ||
+    'instagram'
+  );
   const pilotSvgRef = useRef(null);
+
+  useEffect(() => {
+    writeStoredJson(pilotOpenKey, showPilotBuilder);
+  }, [pilotOpenKey, showPilotBuilder]);
+
+  useEffect(() => {
+    writeStoredJson(pilotFormKey, pilotForm);
+  }, [pilotFormKey, pilotForm]);
+
+  useEffect(() => {
+    writeStoredJson(pilotChannelKey, activeChannelPreview);
+  }, [pilotChannelKey, activeChannelPreview]);
+
+  useEffect(() => {
+    if (!pilotDraft) {
+      removeStoredKey(pilotDraftKey);
+      return;
+    }
+    const saved = writeStoredJson(pilotDraftKey, pilotDraft);
+    if (!saved && pilotDraft?.pieza_visual?.imagen_ia_url) {
+      // Fallback if base64 image exceeds localStorage quota
+      writeStoredJson(pilotDraftKey, {
+        ...pilotDraft,
+        pieza_visual: {
+          ...pilotDraft.pieza_visual,
+          imagen_ia_url: null,
+        },
+      });
+    }
+  }, [pilotDraftKey, pilotDraft]);
 
   const loadCampaigns = async () => {
     setLoading(true);
@@ -175,12 +249,14 @@ export default function CampaignsPage() {
     if (!campId) return;
     setLoadingDetail(true);
     setAiResult(null);
+    setSavedPilotAnalysis(null);
     try {
-      const [tRes, gRes, mRes, aRes] = await Promise.allSettled([
+      const [tRes, gRes, mRes, aRes, anRes] = await Promise.allSettled([
         campaignsApi.listTasks(campId),
         campaignsApi.listGoals(campId),
         campaignsApi.listMetrics(campId),
         campaignsApi.listAlerts(campId),
+        campaignsApi.listAnalysis(campId),
       ]);
       if (tRes.status === 'fulfilled') {
         const tList = Array.isArray(tRes.value)
@@ -209,6 +285,18 @@ export default function CampaignsPage() {
             : aRes.value?.alertas || aRes.value?.items || []
           : []
       );
+      if (anRes.status === 'fulfilled') {
+        const anList = Array.isArray(anRes.value)
+          ? anRes.value
+          : anRes.value?.items || [];
+        const pilotEntry = anList.find(
+          (a) =>
+            a.tipo === 'piloto_visual' &&
+            a.recomendaciones &&
+            (a.recomendaciones.pieza_visual || a.recomendaciones.resumen_piloto)
+        );
+        setSavedPilotAnalysis(pilotEntry || null);
+      }
     } finally {
       setLoadingDetail(false);
     }
@@ -492,6 +580,15 @@ export default function CampaignsPage() {
     img.src = url;
   };
 
+  const handleResetPilotDraft = () => {
+    setPilotForm({ ...DEFAULT_PILOT_FORM });
+    setPilotDraft(null);
+    setActiveChannelPreview('instagram');
+    removeStoredKey(pilotFormKey);
+    removeStoredKey(pilotDraftKey);
+    removeStoredKey(pilotChannelKey);
+  };
+
   const handleCommitPilot = async () => {
     if (!canWrite || !pilotDraft || pilotSaving) return;
     setPilotSaving(true);
@@ -522,17 +619,7 @@ export default function CampaignsPage() {
         resumen_piloto: pilotDraft.resumen_piloto || null,
       });
       setShowPilotBuilder(false);
-      setPilotDraft(null);
-      setPilotForm({
-        contexto_texto: '',
-        nombre: '',
-        objetivo: '',
-        audiencia: '',
-        marca_o_producto: '',
-        canales: 'Instagram, LinkedIn, Blog / GEO',
-        presupuesto: '',
-        duracion_dias: 30,
-      });
+      handleResetPilotDraft();
       setNotice(
         `Piloto "${res?.campaign?.nombre || 'Campaña'}" guardado en PostgreSQL con ${res?.goals?.length || 0} metas, ${res?.tasks?.length || 0} tareas y ${res?.geo_queries?.length || 0} consultas GEO.`
       );
@@ -744,15 +831,26 @@ export default function CampaignsPage() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className="btn btn-primary btn-pill"
-                style={{ justifySelf: 'start' }}
-                disabled={pilotLoading}
-              >
-                <Sparkles size={15} />
-                {pilotLoading ? 'Generando piloto visual...' : 'Generar Piloto Visual'}
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-pill"
+                  disabled={pilotLoading}
+                >
+                  <Sparkles size={15} />
+                  {pilotLoading ? 'Generando piloto visual...' : 'Generar Piloto Visual'}
+                </button>
+                {(pilotDraft || pilotForm.contexto_texto || pilotForm.nombre || pilotForm.objetivo) && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-pill"
+                    style={{ fontSize: '0.82rem', padding: '8px 14px' }}
+                    onClick={handleResetPilotDraft}
+                  >
+                    Limpiar borrador
+                  </button>
+                )}
+              </div>
             </form>
 
             {pilotDraft && (
@@ -1232,6 +1330,62 @@ export default function CampaignsPage() {
               </p>
             ) : (
               <div className="camp-blocks">
+                {savedPilotAnalysis && (
+                  <div className="camp-block" style={{ background: 'var(--surface-low)' }}>
+                    <div className="eyebrow">
+                      <Sparkles size={14} /> Piloto Visual guardado en PostgreSQL
+                    </div>
+                    <p className="card-text" style={{ marginBottom: 10 }}>
+                      <strong>
+                        {savedPilotAnalysis.recomendaciones?.resumen_piloto?.titulo ||
+                          selectedCampaign.nombre}
+                      </strong>
+                      {savedPilotAnalysis.resumen ? ` — ${savedPilotAnalysis.resumen}` : ''}
+                    </p>
+                    {savedPilotAnalysis.recomendaciones?.pieza_visual && (
+                      <div style={{ maxWidth: 320, marginBottom: 12 }}>
+                        <PilotAdGraphic
+                          pieza={savedPilotAnalysis.recomendaciones.pieza_visual}
+                        />
+                      </div>
+                    )}
+                    {canWrite && (
+                      <button
+                        type="button"
+                        className="btn btn-lilac btn-pill"
+                        style={{ padding: '7px 14px', fontSize: '0.82rem' }}
+                        onClick={() => {
+                          const rec = savedPilotAnalysis.recomendaciones || {};
+                          setPilotDraft({
+                            resumen_piloto: rec.resumen_piloto || {
+                              titulo: selectedCampaign.nombre,
+                              propuesta_valor: selectedCampaign.objetivo || savedPilotAnalysis.resumen || '',
+                              canales_recomendados: rec.canales || [],
+                            },
+                            pieza_visual: rec.pieza_visual || null,
+                            metas_proyectadas: goals.map((g) => ({
+                              nombre_kpi: g.nombre_metrica,
+                              valor_objetivo: Number(g.valor_objetivo) || 0,
+                              unidad: g.unidad || 'unidades',
+                            })),
+                            cronograma_tareas: (tasksByCamp[selectedCampaign.id] || []).map((t) => ({
+                              titulo: t.titulo,
+                              descripcion: t.descripcion || '',
+                              prioridad: 'media',
+                              dias_desde_inicio: 1,
+                            })),
+                            consultas_geo_iniciales: [],
+                          });
+                          setShowPilotBuilder(true);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                      >
+                        <Sparkles size={14} /> Abrir vista previa en Constructor Visual
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {/* Tareas */}
                 <div className="camp-block">
                   <div className="eyebrow">
