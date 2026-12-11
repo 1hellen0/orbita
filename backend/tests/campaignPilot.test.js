@@ -367,4 +367,108 @@ describe('POST /api/agents/campaign-pilot y POST /api/campaigns/pilot-commit', (
     expect(res.body.resultado.pieza_visual.image_prompt_en).toContain('magenta and cyan');
     expect(res.body.resultado.pieza_visual.image_prompt_en).toContain('no text');
   });
+
+  test('GET y PUT /api/organizations/brand-book guardan y leen libro_marca_json con RBAC', async () => {
+    const savedBrandBook = {
+      nombre_marca: 'Café Bruma',
+      colores_hex: ['#3B2A1E', '#E8DCC8', '#B5651D'],
+      tipografia: 'Faustina + Instrument Sans',
+      tono_voz: 'Cálido y artesanal',
+      lineamientos: 'Priorizar luz natural y fotografía real.',
+    };
+
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion')) {
+        const uid = params[0];
+        const map = { [adminId]: 'administrador', [clienteId]: 'cliente' };
+        return {
+          rows: [{ id: 'm-1', organizacion_id: orgId, usuario_id: uid, rol: map[uid] || 'cliente', activo: true }],
+        };
+      }
+      if (sql.includes('UPDATE organizaciones')) {
+        return { rows: [{ id: orgId, nombre: 'Órbita Demo', libro_marca_json: JSON.parse(params[1]) }] };
+      }
+      if (sql.includes('FROM organizaciones')) {
+        return { rows: [{ id: orgId, nombre: 'Órbita Demo', libro_marca_json: savedBrandBook }] };
+      }
+      return { rows: [] };
+    });
+
+    const forbidden = await request(app)
+      .put('/api/organizations/brand-book')
+      .set('Authorization', `Bearer ${signFor(clienteId, 'cliente')}`)
+      .send(savedBrandBook);
+    expect(forbidden.status).toBe(403);
+
+    const putRes = await request(app)
+      .put('/api/organizations/brand-book')
+      .set('Authorization', `Bearer ${signFor(adminId, 'administrador')}`)
+      .send(savedBrandBook);
+    expect(putRes.status).toBe(200);
+    expect(putRes.body.libro_marca).toEqual(savedBrandBook);
+
+    const getRes = await request(app)
+      .get('/api/organizations/brand-book')
+      .set('Authorization', `Bearer ${signFor(clienteId, 'cliente')}`);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.libro_marca.nombre_marca).toBe('Café Bruma');
+  });
+
+  test('POST /api/agents/campaign-pilot con producto_imagen_url usa foto real sin llamar a Cloudflare', async () => {
+    const productDataUri = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+    aiProvider.generateStructured.mockResolvedValueOnce({
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      data: {
+        resumen_piloto: {
+          titulo: 'Espresso Bruma en Casa',
+          propuesta_valor: 'Café molido artesanal 500g con envío gratis',
+          tono: 'Cálido',
+          canales_recomendados: ['Instagram'],
+        },
+        pieza_visual: {
+          formato: 'Post IG 4:5',
+          estilo_visual: 'editorial',
+          contraste_texto: 'light',
+          marca_visible: 'Café Bruma',
+          badge_oferta: 'ENVÍO GRATIS',
+          titular_principal: 'Tu Espresso Bruma',
+          subtitular: 'Tueste fresco semanal',
+          precio_o_gancho: '₡6,500 / 500g',
+          beneficios: ['100% Arábica de altura', 'Molienda al instante'],
+          cta: 'Pedir ahora',
+          paleta_colores: ['#3B2A1E', '#E8DCC8', '#B5651D'],
+          copy_redes: 'Lleva Café Bruma a tu mesa.',
+          visual_brief: 'Foto real del empaque con overlay editorial.',
+        },
+        metas_proyectadas: [{ nombre_kpi: 'pedidos', valor_objetivo: 80, unidad: 'unidades' }],
+        cronograma_tareas: [{ titulo: 'Publicar en IG', descripcion: 'Feed 4:5', prioridad: 'alta', dias_desde_inicio: 1 }],
+        consultas_geo_iniciales: [{ prompt_texto: 'Mejor café artesanal Costa Rica', plataforma_objetivo: 'ChatGPT' }],
+      },
+      tokensEntrada: 160,
+      tokensSalida: 220,
+      latenciaMs: 390,
+    });
+    agentModel.createAiExecution.mockResolvedValueOnce({ id: 'exec-pilot-photo', estado: 'completada' });
+
+    const res = await request(app)
+      .post('/api/agents/campaign-pilot')
+      .set('Authorization', `Bearer ${signFor(analistaId, 'analista')}`)
+      .send({
+        contexto_texto: 'Café Bruma 500g tueste fresco semanal a ₡6,500 con envío gratis.',
+        producto_imagen_url: productDataUri,
+      });
+
+    expect(res.status).toBe(200);
+    expect(cloudflareImageClient.generateImage).not.toHaveBeenCalled();
+    expect(res.body.resultado.pieza_visual).toEqual(
+      expect.objectContaining({
+        imagen_ia_url: productDataUri,
+        imagen_ia_modelo: 'producto_subido',
+        imagen_ia_estado: 'custom_product',
+        marca_visible: 'Café Bruma',
+      })
+    );
+  });
 });
