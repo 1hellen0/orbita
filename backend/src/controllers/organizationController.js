@@ -1,4 +1,6 @@
+const pdfParseModule = require('pdf-parse');
 const organizationModel = require('../models/organizationModel');
+const aiProvider = require('../services/ai/aiProvider');
 
 const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -6,10 +8,29 @@ function orgId(req) {
   return (req.membership && req.membership.organizacion_id) || req.user.organizacion_id;
 }
 
+async function extractPdfText(buffer) {
+  if (typeof pdfParseModule === 'function') {
+    const res = await pdfParseModule(buffer);
+    return String(res?.text || '').trim();
+  }
+  if (pdfParseModule && typeof pdfParseModule.PDFParse === 'function') {
+    const parser = new pdfParseModule.PDFParse({ data: buffer });
+    try {
+      const res = await parser.getText();
+      return String(res?.text || '').trim();
+    } finally {
+      if (typeof parser.destroy === 'function') {
+        await parser.destroy().catch(() => {});
+      }
+    }
+  }
+  return '';
+}
+
 function normalizeBrandBookPayload(body = {}) {
   const rawColors = Array.isArray(body.colores_hex) ? body.colores_hex : [];
   const cleanColors = rawColors
-    .map((c) => String(c || '').trim())
+    .map((c) => String(c || '').trim().toUpperCase())
     .filter((c) => HEX_REGEX.test(c))
     .slice(0, 3);
 
@@ -19,6 +40,7 @@ function normalizeBrandBookPayload(body = {}) {
     tipografia: String(body.tipografia || '').trim().slice(0, 120),
     tono_voz: String(body.tono_voz || '').trim().slice(0, 300),
     lineamientos: String(body.lineamientos || '').trim().slice(0, 1500),
+    ...(body.pdf_nombre ? { pdf_nombre: String(body.pdf_nombre).trim().slice(0, 200) } : {}),
   };
 }
 
@@ -57,7 +79,92 @@ async function updateBrandBook(req, res, next) {
   }
 }
 
+async function uploadBrandBookPdf(req, res, next) {
+  try {
+    const id = orgId(req);
+    const filename = String(req.body.filename || 'libro-marca.pdf').trim().slice(0, 200);
+    const rawB64 = String(req.body.pdfBase64 || '').trim();
+    const cleanB64 = rawB64.replace(/^data:application\/pdf;base64,/i, '');
+    const buffer = Buffer.from(cleanB64, 'base64');
+
+    if (!buffer || buffer.length === 0) {
+      return res.status(400).json({ error: 'El archivo PDF está vacío o no es válido.' });
+    }
+
+    let extractedText = '';
+    try {
+      extractedText = await extractPdfText(buffer);
+    } catch (_pdfErr) {
+      extractedText = '';
+    }
+
+    const fallbackName = filename.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    const foundHexes = (extractedText.match(/#[0-9a-fA-F]{6}/g) || []).slice(0, 3);
+
+    let aiData = null;
+    if (extractedText.length >= 20) {
+      try {
+        const aiRes = await aiProvider.generateStructured({
+          systemInstruction:
+            'Eres un especialista en identidad visual. Lee el texto extraído de un Libro de Marca (PDF) y devuelve ÚNICAMENTE un JSON válido con las claves exactas: ' +
+            'nombre_marca (string), colores_hex (array exacto de 3 hex #RRGGBB reales encontrados o acordes a la marca), tipografia (string), tono_voz (string breve), lineamientos (resumen claro de reglas visuales y de comunicación).',
+          prompt: JSON.stringify({
+            nombre_archivo: filename,
+            texto_pdf: extractedText.slice(0, 12000),
+          }),
+        });
+        aiData = aiRes?.data || null;
+        if (!aiData && aiRes?.text) {
+          const cleaned = String(aiRes.text)
+            .replace(/```json\s*/gi, '')
+            .replace(/```\s*/g, '')
+            .trim();
+          aiData = JSON.parse(cleaned);
+        }
+      } catch (_aiErr) {
+        aiData = null;
+      }
+    }
+
+    const normalized = normalizeBrandBookPayload({
+      nombre_marca: aiData?.nombre_marca || fallbackName || 'Marca de la organización',
+      colores_hex:
+        Array.isArray(aiData?.colores_hex) && aiData.colores_hex.length > 0
+          ? aiData.colores_hex
+          : foundHexes.length > 0
+            ? foundHexes
+            : ['#06392C', '#CD9BFF', '#E6FF3A'],
+      tipografia: aiData?.tipografia || 'Faustina + Instrument Sans',
+      tono_voz:
+        aiData?.tono_voz ||
+        (extractedText.length < 20
+          ? 'Editorial y claro (PDF con poco texto legible; puedes ajustar manualmente si deseas)'
+          : 'Editorial, claro y consistente con el documento de marca'),
+      lineamientos:
+        aiData?.lineamientos ||
+        (extractedText.slice(0, 600) ||
+          `Libro de marca cargado desde ${filename}.`),
+      pdf_nombre: filename,
+    });
+
+    const org = await organizationModel.updateBrandBook(id, normalized);
+    if (!org) {
+      return res.status(404).json({ error: 'Organización no encontrada.' });
+    }
+
+    return res.status(200).json({
+      organizacion_id: org.id,
+      organizacion_nombre: org.nombre,
+      libro_marca: org.libro_marca_json || normalized,
+      texto_extraido_chars: extractedText.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getBrandBook,
   updateBrandBook,
+  uploadBrandBookPdf,
 };

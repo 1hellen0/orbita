@@ -20,6 +20,7 @@ import {
   BookOpen,
   ImagePlus,
   Trash2,
+  FileUp,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import PilotAdGraphic from '../components/PilotAdGraphic';
@@ -28,12 +29,24 @@ import { campaignsApi, agentsApi, organizationsApi } from '../services/api';
 
 const STATES = ['borrador', 'planificacion', 'activa', 'pausada', 'completada'];
 
+const DEFAULT_NEW_CAMP_FORM = {
+  nombre: '',
+  objetivo: '',
+  descripcion: '',
+  estado: 'planificacion',
+  fecha_lanzamiento_aproximada: '',
+  fecha_lanzamiento_real: '',
+  presupuesto: '',
+  canales: '',
+};
+
 const DEFAULT_BRAND_BOOK = {
   nombre_marca: '',
   colores_hex: ['#06392C', '#CD9BFF', '#E6FF3A'],
   tipografia: '',
   tono_voz: '',
   lineamientos: '',
+  pdf_nombre: '',
 };
 
 const DEFAULT_PILOT_FORM = {
@@ -187,8 +200,10 @@ export default function CampaignsPage() {
 
   // Libro de Marca de la empresa
   const [showBrandBook, setShowBrandBook] = useState(false);
+  const [showManualBrandBook, setShowManualBrandBook] = useState(false);
   const [brandBookForm, setBrandBookForm] = useState(DEFAULT_BRAND_BOOK);
   const [brandBookSaving, setBrandBookSaving] = useState(false);
+  const [brandBookPdfLoading, setBrandBookPdfLoading] = useState(false);
 
   // Selected campaign detail panel
   const [selectedId, setSelectedId] = useState(null);
@@ -199,8 +214,7 @@ export default function CampaignsPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Forms
-  const [newCampName, setNewCampName] = useState('');
-  const [newCampState, setNewCampState] = useState('planificacion');
+  const [newCampForm, setNewCampForm] = useState(DEFAULT_NEW_CAMP_FORM);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newGoalMetric, setNewGoalMetric] = useState('');
   const [newGoalTarget, setNewGoalTarget] = useState('');
@@ -305,6 +319,7 @@ export default function CampaignsPage() {
             tipografia: lb.tipografia || '',
             tono_voz: lb.tono_voz || '',
             lineamientos: lb.lineamientos || '',
+            pdf_nombre: lb.pdf_nombre || '',
           });
         }
       })
@@ -326,13 +341,61 @@ export default function CampaignsPage() {
     setError('');
     setNotice('');
     try {
-      await organizationsApi.updateBrandBook(brandBookForm);
+      const res = await organizationsApi.updateBrandBook(brandBookForm);
+      if (res?.libro_marca) {
+        setBrandBookForm((prev) => ({ ...prev, ...res.libro_marca }));
+      }
       setNotice('Libro de Marca guardado en PostgreSQL. El Piloto IA lo usará como referencia.');
-      setShowBrandBook(false);
+      setShowManualBrandBook(false);
     } catch (err) {
       setError(err.message || 'No se pudo guardar el Libro de Marca.');
     } finally {
       setBrandBookSaving(false);
+    }
+  };
+
+  const handleUploadBrandBookPdf = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !canWrite || brandBookPdfLoading) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError('El PDF supera el límite de 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    setBrandBookPdfLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const pdfBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo PDF.'));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+      const res = await organizationsApi.uploadBrandBookPdf({
+        filename: file.name,
+        pdfBase64,
+      });
+      const lb = res?.libro_marca || {};
+      const colors = Array.isArray(lb.colores_hex) ? lb.colores_hex : [];
+      setBrandBookForm({
+        nombre_marca: lb.nombre_marca || '',
+        colores_hex: [
+          colors[0] || '#06392C',
+          colors[1] || '#CD9BFF',
+          colors[2] || '#E6FF3A',
+        ],
+        tipografia: lb.tipografia || '',
+        tono_voz: lb.tono_voz || '',
+        lineamientos: lb.lineamientos || '',
+        pdf_nombre: lb.pdf_nombre || file.name,
+      });
+      setNotice(`Libro de Marca "${file.name}" procesado y guardado en PostgreSQL.`);
+    } catch (err) {
+      setError(err.message || 'No se pudo analizar el PDF del Libro de Marca.');
+    } finally {
+      setBrandBookPdfLoading(false);
+      e.target.value = '';
     }
   };
 
@@ -436,21 +499,43 @@ export default function CampaignsPage() {
 
   const handleCreateCampaign = async (e) => {
     e.preventDefault();
-    if (!canWrite || !newCampName.trim()) return;
+    if (!canWrite || !newCampForm.nombre.trim()) return;
     setBusy('create-camp');
     setError('');
     setNotice('');
     try {
-      const res = await campaignsApi.create({
-        nombre: newCampName.trim(),
-        estado: newCampState,
-      });
+      const channelsArr = newCampForm.canales
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const payload = {
+        nombre: newCampForm.nombre.trim(),
+        estado: newCampForm.estado || 'planificacion',
+      };
+      if (newCampForm.objetivo.trim()) payload.objetivo = newCampForm.objetivo.trim();
+      if (newCampForm.descripcion.trim()) payload.descripcion = newCampForm.descripcion.trim();
+      if (newCampForm.fecha_lanzamiento_aproximada) {
+        payload.fecha_lanzamiento_aproximada = newCampForm.fecha_lanzamiento_aproximada;
+      }
+      if (newCampForm.fecha_lanzamiento_real) {
+        payload.fecha_lanzamiento_real = newCampForm.fecha_lanzamiento_real;
+      }
+      if (newCampForm.presupuesto !== '' && Number.isFinite(Number(newCampForm.presupuesto))) {
+        payload.presupuesto = Number(newCampForm.presupuesto);
+      }
+      if (channelsArr.length > 0) {
+        payload.canales = channelsArr;
+      }
+
+      const res = await campaignsApi.create(payload);
       const created = res?.campana || res;
-      setNewCampName('');
+      setNewCampForm(DEFAULT_NEW_CAMP_FORM);
       setShowCreateForm(false);
-      setNotice('Campaña creada correctamente.');
+      setNotice(`Campaña "${created?.nombre || payload.nombre}" creada correctamente.`);
       await loadCampaigns();
-      if (created?.id) setSelectedId(created.id);
+      if (created?.id) {
+        setSelectedId(created.id);
+      }
     } catch (err) {
       setError(err.message || 'No se pudo crear la campaña.');
     } finally {
@@ -842,8 +927,8 @@ export default function CampaignsPage() {
 
         {/* Formulario desplegable + Nueva campaña (siempre visible arriba) */}
         {canWrite && showCreateForm && (
-          <form className="card camp-create-drawer" onSubmit={handleCreateCampaign}>
-            <div className="history-detail-head" style={{ paddingBottom: 12, marginBottom: 14 }}>
+          <form className="card camp-create-drawer contact-form" onSubmit={handleCreateCampaign}>
+            <div className="history-detail-head" style={{ paddingBottom: 12, marginBottom: 6 }}>
               <div className="card-step" style={{ marginBottom: 0 }}>
                 CREAR NUEVA CAMPAÑA
               </div>
@@ -856,41 +941,150 @@ export default function CampaignsPage() {
                 <X size={16} />
               </button>
             </div>
-            <div className="camp-create-row">
-              <input
-                ref={createCampInputRef}
-                type="text"
-                required
-                minLength={2}
+
+            <div className="form-row-2">
+              <div className="form-field">
+                <label htmlFor="new-camp-nombre" className="form-label">
+                  Nombre de la campaña *
+                </label>
+                <input
+                  id="new-camp-nombre"
+                  ref={createCampInputRef}
+                  type="text"
+                  required
+                  minLength={2}
+                  className="form-input"
+                  placeholder="Ej. Temporada Verde 2026"
+                  value={newCampForm.nombre}
+                  onChange={(e) => setNewCampForm((f) => ({ ...f, nombre: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="new-camp-estado" className="form-label">
+                  Estado
+                </label>
+                <select
+                  id="new-camp-estado"
+                  className="form-input"
+                  value={newCampForm.estado}
+                  onChange={(e) => setNewCampForm((f) => ({ ...f, estado: e.target.value }))}
+                >
+                  {STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-field">
+                <label htmlFor="new-camp-objetivo" className="form-label">
+                  Objetivo
+                </label>
+                <input
+                  id="new-camp-objetivo"
+                  type="text"
+                  className="form-input"
+                  placeholder="Ej. Aumentar leads calificados en un 25%"
+                  value={newCampForm.objetivo}
+                  onChange={(e) => setNewCampForm((f) => ({ ...f, objetivo: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="new-camp-canales" className="form-label">
+                  Canales (separados por coma)
+                </label>
+                <input
+                  id="new-camp-canales"
+                  type="text"
+                  className="form-input"
+                  placeholder="Ej. Instagram, Facebook, Web"
+                  value={newCampForm.canales}
+                  onChange={(e) => setNewCampForm((f) => ({ ...f, canales: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="new-camp-desc" className="form-label">
+                Descripción
+              </label>
+              <textarea
+                id="new-camp-desc"
+                rows={2}
                 className="form-input"
-                placeholder="Nombre de la campaña (ej. Temporada Verde 2026)"
-                value={newCampName}
-                onChange={(e) => setNewCampName(e.target.value)}
+                placeholder="Contexto breve, propuesta de valor o alcance de la campaña..."
+                value={newCampForm.descripcion}
+                onChange={(e) => setNewCampForm((f) => ({ ...f, descripcion: e.target.value }))}
               />
-              <select
-                className="form-input"
-                style={{ maxWidth: 200 }}
-                value={newCampState}
-                onChange={(e) => setNewCampState(e.target.value)}
-              >
-                {STATES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="btn btn-primary btn-pill"
-                disabled={busy === 'create-camp'}
-              >
-                {busy === 'create-camp' ? 'Creando...' : 'Guardar campaña'}
-              </button>
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-field">
+                <label htmlFor="new-camp-inicio" className="form-label">
+                  Fecha inicio (aprox.)
+                </label>
+                <input
+                  id="new-camp-inicio"
+                  type="date"
+                  className="form-input"
+                  value={newCampForm.fecha_lanzamiento_aproximada}
+                  onChange={(e) =>
+                    setNewCampForm((f) => ({
+                      ...f,
+                      fecha_lanzamiento_aproximada: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="new-camp-fin" className="form-label">
+                  Fecha fin / lanzamiento
+                </label>
+                <input
+                  id="new-camp-fin"
+                  type="date"
+                  className="form-input"
+                  value={newCampForm.fecha_lanzamiento_real}
+                  onChange={(e) =>
+                    setNewCampForm((f) => ({ ...f, fecha_lanzamiento_real: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-field">
+                <label htmlFor="new-camp-presupuesto" className="form-label">
+                  Presupuesto (USD)
+                </label>
+                <input
+                  id="new-camp-presupuesto"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="form-input"
+                  placeholder="Ej. 1500"
+                  value={newCampForm.presupuesto}
+                  onChange={(e) => setNewCampForm((f) => ({ ...f, presupuesto: e.target.value }))}
+                />
+              </div>
+              <div className="form-field" style={{ justifyContent: 'flex-end' }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-pill"
+                  disabled={busy === 'create-camp'}
+                >
+                  {busy === 'create-camp' ? 'Guardando...' : 'Guardar campaña'}
+                </button>
+              </div>
             </div>
           </form>
         )}
 
-        {/* Libro de Marca de la empresa (colapsable) */}
+        {/* Libro de Marca de la empresa (PDF automático + resumen) */}
         {canWrite && showBrandBook && (
           <section className="card pilot-builder-panel" aria-label="Libro de Marca de la empresa">
             <div className="history-detail-head" style={{ paddingBottom: 12, marginBottom: 16 }}>
@@ -912,118 +1106,233 @@ export default function CampaignsPage() {
               </button>
             </div>
 
-            <form className="contact-form" onSubmit={handleSaveBrandBook}>
-              <div className="form-row-2">
-                <div className="form-field">
-                  <label htmlFor="bb-nombre" className="form-label">
-                    Nombre de marca
-                  </label>
-                  <input
-                    id="bb-nombre"
-                    type="text"
-                    className="form-input"
-                    placeholder="Ej. Órbita Studio"
-                    value={brandBookForm.nombre_marca}
-                    onChange={(e) =>
-                      setBrandBookForm((b) => ({ ...b, nombre_marca: e.target.value }))
-                    }
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="bb-tipografia" className="form-label">
-                    Tipografía
-                  </label>
-                  <input
-                    id="bb-tipografia"
-                    type="text"
-                    className="form-input"
-                    placeholder="Ej. Faustina + Instrument Sans"
-                    value={brandBookForm.tipografia}
-                    onChange={(e) =>
-                      setBrandBookForm((b) => ({ ...b, tipografia: e.target.value }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="form-field">
-                <span className="form-label">Paleta oficial (3 colores HEX)</span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                  {[0, 1, 2].map((idx) => (
-                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <input
-                        type="color"
-                        aria-label={`Color de marca ${idx + 1}`}
-                        value={
-                          /^#[0-9a-fA-F]{6}$/.test(brandBookForm.colores_hex?.[idx] || '')
-                            ? brandBookForm.colores_hex[idx]
-                            : '#06392C'
-                        }
-                        onChange={(e) => {
-                          const next = [...(brandBookForm.colores_hex || ['#06392C', '#CD9BFF', '#E6FF3A'])];
-                          next[idx] = e.target.value.toUpperCase();
-                          setBrandBookForm((b) => ({ ...b, colores_hex: next }));
-                        }}
-                        style={{ width: 38, height: 34, padding: 2, borderRadius: 6, border: '1px solid var(--tinta-oscura)' }}
-                      />
-                      <input
-                        type="text"
-                        className="form-input"
-                        style={{ width: 105 }}
-                        maxLength={7}
-                        value={brandBookForm.colores_hex?.[idx] || ''}
-                        onChange={(e) => {
-                          const next = [...(brandBookForm.colores_hex || ['#06392C', '#CD9BFF', '#E6FF3A'])];
-                          next[idx] = e.target.value;
-                          setBrandBookForm((b) => ({ ...b, colores_hex: next }));
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="bb-tono" className="form-label">
-                  Tono de voz
+            <div
+              className="form-field"
+              style={{
+                background: 'var(--papel-calido)',
+                border: '2px dashed var(--tinta-oscura)',
+                borderRadius: 12,
+                padding: 16,
+                marginBottom: 16,
+              }}
+            >
+              <label htmlFor="bb-pdf-upload" className="form-label">
+                Subir Libro de Marca (PDF)
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+                <label
+                  htmlFor="bb-pdf-upload"
+                  className="btn btn-primary btn-pill"
+                  style={{ cursor: 'pointer' }}
+                >
+                  <FileUp size={16} />{' '}
+                  {brandBookPdfLoading
+                    ? 'Analizando PDF con IA...'
+                    : brandBookForm.pdf_nombre
+                      ? 'Reemplazar Libro de Marca (PDF)'
+                      : 'Subir Libro de Marca (PDF)'}
                 </label>
                 <input
-                  id="bb-tono"
-                  type="text"
-                  className="form-input"
-                  placeholder="Ej. Editorial, directo, cercano y basado en evidencia"
-                  value={brandBookForm.tono_voz}
-                  onChange={(e) =>
-                    setBrandBookForm((b) => ({ ...b, tono_voz: e.target.value }))
-                  }
+                  id="bb-pdf-upload"
+                  type="file"
+                  accept="application/pdf"
+                  style={{ display: 'none' }}
+                  disabled={brandBookPdfLoading}
+                  onChange={handleUploadBrandBookPdf}
                 />
+                {brandBookForm.pdf_nombre && (
+                  <span className="pill" style={{ color: '#151519', background: 'var(--amarillo-voltio)' }}>
+                    PDF activo: {brandBookForm.pdf_nombre}
+                  </span>
+                )}
               </div>
+              <span className="hero-note">
+                Sube el PDF oficial de tu marca y Órbita extraerá automáticamente colores,
+                tipografía, tono de voz y lineamientos.
+              </span>
+            </div>
 
-              <div className="form-field">
-                <label htmlFor="bb-lineamientos" className="form-label">
-                  Lineamientos visuales y de comunicación
-                </label>
-                <textarea
-                  id="bb-lineamientos"
-                  rows={3}
-                  className="form-input"
-                  placeholder="Ej. Evitar descuentos agresivos en rojo; priorizar fotografía natural y mensajes claros."
-                  value={brandBookForm.lineamientos}
-                  onChange={(e) =>
-                    setBrandBookForm((b) => ({ ...b, lineamientos: e.target.value }))
-                  }
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="btn btn-primary btn-pill"
-                style={{ justifySelf: 'start' }}
-                disabled={brandBookSaving}
+            {(brandBookForm.nombre_marca || brandBookForm.tono_voz || brandBookForm.pdf_nombre) && (
+              <div
+                style={{
+                  background: 'var(--papel-calido)',
+                  border: '1.5px solid var(--outline-variant)',
+                  borderRadius: 12,
+                  padding: 14,
+                  marginBottom: 14,
+                  display: 'grid',
+                  gap: 8,
+                }}
               >
-                {brandBookSaving ? 'Guardando Libro de Marca...' : 'Guardar Libro de Marca'}
-              </button>
-            </form>
+                <div className="card-step" style={{ marginBottom: 0 }}>
+                  RESUMEN EXTRAÍDO Y ACTIVO
+                </div>
+                <div style={{ fontSize: '0.9rem' }}>
+                  <strong>Marca:</strong> {brandBookForm.nombre_marca || 'Sin especificar'} ·{' '}
+                  <strong>Tipografía:</strong> {brandBookForm.tipografia || 'Sin especificar'}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <strong style={{ fontSize: '0.88rem' }}>Colores:</strong>
+                  {(brandBookForm.colores_hex || []).map((hex, i) => (
+                    <span
+                      key={i}
+                      className="pill"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        color: '#151519',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: 999,
+                          backgroundColor: hex,
+                          border: '1px solid #151519',
+                        }}
+                      />
+                      {hex}
+                    </span>
+                  ))}
+                </div>
+                {brandBookForm.tono_voz && (
+                  <div style={{ fontSize: '0.86rem' }}>
+                    <strong>Tono de voz:</strong> {brandBookForm.tono_voz}
+                  </div>
+                )}
+                {brandBookForm.lineamientos && (
+                  <div style={{ fontSize: '0.84rem', color: '#47464b' }}>
+                    <strong>Lineamientos:</strong> {brandBookForm.lineamientos}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-pill"
+              style={{ fontSize: '0.8rem', padding: '6px 14px', marginBottom: showManualBrandBook ? 14 : 0 }}
+              onClick={() => setShowManualBrandBook((prev) => !prev)}
+            >
+              {showManualBrandBook ? 'Ocultar ajuste manual' : 'Ajustar manualmente (opcional)'}
+            </button>
+
+            {showManualBrandBook && (
+              <form className="contact-form" onSubmit={handleSaveBrandBook}>
+                <div className="form-row-2">
+                  <div className="form-field">
+                    <label htmlFor="bb-nombre" className="form-label">
+                      Nombre de marca
+                    </label>
+                    <input
+                      id="bb-nombre"
+                      type="text"
+                      className="form-input"
+                      placeholder="Ej. Órbita Studio"
+                      value={brandBookForm.nombre_marca}
+                      onChange={(e) =>
+                        setBrandBookForm((b) => ({ ...b, nombre_marca: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="bb-tipografia" className="form-label">
+                      Tipografía
+                    </label>
+                    <input
+                      id="bb-tipografia"
+                      type="text"
+                      className="form-input"
+                      placeholder="Ej. Faustina + Instrument Sans"
+                      value={brandBookForm.tipografia}
+                      onChange={(e) =>
+                        setBrandBookForm((b) => ({ ...b, tipografia: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="form-field">
+                  <span className="form-label">Paleta oficial (3 colores HEX)</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                    {[0, 1, 2].map((idx) => (
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          type="color"
+                          aria-label={`Color de marca ${idx + 1}`}
+                          value={
+                            /^#[0-9a-fA-F]{6}$/.test(brandBookForm.colores_hex?.[idx] || '')
+                              ? brandBookForm.colores_hex[idx]
+                              : '#06392C'
+                          }
+                          onChange={(e) => {
+                            const next = [...(brandBookForm.colores_hex || ['#06392C', '#CD9BFF', '#E6FF3A'])];
+                            next[idx] = e.target.value.toUpperCase();
+                            setBrandBookForm((b) => ({ ...b, colores_hex: next }));
+                          }}
+                          style={{ width: 38, height: 34, padding: 2, borderRadius: 6, border: '1px solid var(--tinta-oscura)' }}
+                        />
+                        <input
+                          type="text"
+                          className="form-input"
+                          style={{ width: 105 }}
+                          maxLength={7}
+                          value={brandBookForm.colores_hex?.[idx] || ''}
+                          onChange={(e) => {
+                            const next = [...(brandBookForm.colores_hex || ['#06392C', '#CD9BFF', '#E6FF3A'])];
+                            next[idx] = e.target.value;
+                            setBrandBookForm((b) => ({ ...b, colores_hex: next }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="bb-tono" className="form-label">
+                    Tono de voz
+                  </label>
+                  <input
+                    id="bb-tono"
+                    type="text"
+                    className="form-input"
+                    placeholder="Ej. Editorial, directo, cercano y basado en evidencia"
+                    value={brandBookForm.tono_voz}
+                    onChange={(e) =>
+                      setBrandBookForm((b) => ({ ...b, tono_voz: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="bb-lineamientos" className="form-label">
+                    Lineamientos visuales y de comunicación
+                  </label>
+                  <textarea
+                    id="bb-lineamientos"
+                    rows={3}
+                    className="form-input"
+                    placeholder="Ej. Evitar descuentos agresivos en rojo; priorizar fotografía natural y mensajes claros."
+                    value={brandBookForm.lineamientos}
+                    onChange={(e) =>
+                      setBrandBookForm((b) => ({ ...b, lineamientos: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-pill"
+                  style={{ justifySelf: 'start' }}
+                  disabled={brandBookSaving}
+                >
+                  {brandBookSaving ? 'Guardando Libro de Marca...' : 'Guardar ajustes manuales'}
+                </button>
+              </form>
+            )}
           </section>
         )}
 
@@ -1070,6 +1379,68 @@ export default function CampaignsPage() {
                 </span>
               </div>
 
+              <div
+                className="form-field"
+                style={{
+                  background: 'var(--papel-calido)',
+                  border: '2px dashed var(--tinta-oscura)',
+                  borderRadius: 12,
+                  padding: 14,
+                }}
+              >
+                <label htmlFor="pilot-product-photo" className="form-label">
+                  Subir foto de tu producto (opcional)
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+                  <label
+                    htmlFor="pilot-product-photo"
+                    className="btn btn-lilac btn-pill"
+                    style={{ cursor: 'pointer', fontSize: '0.84rem', padding: '8px 16px' }}
+                  >
+                    <ImagePlus size={16} />{' '}
+                    {pilotForm.producto_imagen_url
+                      ? 'Cambiar foto del producto'
+                      : 'Subir foto de tu producto (PNG/JPG/WEBP)'}
+                  </label>
+                  <input
+                    id="pilot-product-photo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    style={{ display: 'none' }}
+                    onChange={handleProductPhotoChange}
+                  />
+                  {pilotForm.producto_imagen_url && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <img
+                        src={pilotForm.producto_imagen_url}
+                        alt="Vista previa del producto"
+                        style={{
+                          width: 56,
+                          height: 56,
+                          objectFit: 'cover',
+                          borderRadius: 10,
+                          border: '2px solid var(--tinta-oscura)',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-pill"
+                        style={{ fontSize: '0.78rem', padding: '6px 12px' }}
+                        onClick={() =>
+                          setPilotForm((p) => ({ ...p, producto_imagen_url: '' }))
+                        }
+                      >
+                        <Trash2 size={13} /> Quitar foto
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <span className="hero-note">
+                  Si subes una foto real, la pieza publicitaria usará tu producto en lugar de generar
+                  una imagen en Cloudflare.
+                </span>
+              </div>
+
               <div className="form-field">
                 <label htmlFor="pilot-estilo-diseno" className="form-label">
                   Estilo visual y diseño deseado (opcional)
@@ -1108,58 +1479,6 @@ export default function CampaignsPage() {
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="pilot-product-photo" className="form-label">
-                  Foto de tu producto (opcional)
-                </label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-                  <label
-                    htmlFor="pilot-product-photo"
-                    className="btn btn-secondary btn-pill"
-                    style={{ cursor: 'pointer', fontSize: '0.82rem', padding: '7px 14px' }}
-                  >
-                    <ImagePlus size={15} />{' '}
-                    {pilotForm.producto_imagen_url ? 'Cambiar foto' : 'Subir foto (PNG/JPG/WEBP)'}
-                  </label>
-                  <input
-                    id="pilot-product-photo"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    style={{ display: 'none' }}
-                    onChange={handleProductPhotoChange}
-                  />
-                  {pilotForm.producto_imagen_url && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <img
-                        src={pilotForm.producto_imagen_url}
-                        alt="Vista previa del producto"
-                        style={{
-                          width: 48,
-                          height: 48,
-                          objectFit: 'cover',
-                          borderRadius: 8,
-                          border: '1.5px solid var(--tinta-oscura)',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-pill"
-                        style={{ fontSize: '0.78rem', padding: '5px 10px' }}
-                        onClick={() =>
-                          setPilotForm((p) => ({ ...p, producto_imagen_url: '' }))
-                        }
-                      >
-                        <Trash2 size={13} /> Quitar foto
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <span className="hero-note">
-                  Si subes una foto real, la pieza publicitaria usará tu producto en lugar de generar
-                  una imagen en Cloudflare.
-                </span>
               </div>
 
               <div className="form-row-2">
