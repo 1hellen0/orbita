@@ -21,6 +21,8 @@ import {
   ImagePlus,
   Trash2,
   FileUp,
+  ChevronDown,
+  UploadCloud,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import PilotAdGraphic from '../components/PilotAdGraphic';
@@ -53,6 +55,7 @@ const DEFAULT_PILOT_FORM = {
   contexto_texto: '',
   estilo_diseno: '',
   producto_imagen_url: '',
+  producto_imagen_nombre: '',
   nombre: '',
   objetivo: '',
   audiencia: '',
@@ -237,9 +240,8 @@ export default function CampaignsPage() {
     ...(readPilotBuilderState(pilotUserId)?.pilotForm || {}),
   }));
   const [pilotDraft, setPilotDraft] = useState(() => readPilotBuilderState(pilotUserId)?.pilotDraft || null);
-  const [showProductPhotoBox, setShowProductPhotoBox] = useState(() =>
-    Boolean(readPilotBuilderState(pilotUserId)?.pilotForm?.producto_imagen_url)
-  );
+  const [showProductPhotoBox, setShowProductPhotoBox] = useState(false);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [pilotLoading, setPilotLoading] = useState(false);
   const [pilotSaving, setPilotSaving] = useState(false);
   const [activeChannelPreview, setActiveChannelPreview] = useState(
@@ -402,19 +404,38 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleProductPhotoChange = async (e) => {
-    const file = e.target.files?.[0];
+  const processProductPhotoFile = async (file) => {
     if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setError('Formato no soportado. Usa PNG, JPG o WEBP.');
+      return;
+    }
     setError('');
     try {
       const compressedDataUrl = await compressProductImage(file, 900, 0.84);
-      setPilotForm((p) => ({ ...p, producto_imagen_url: compressedDataUrl }));
+      setPilotForm((p) => ({
+        ...p,
+        producto_imagen_url: compressedDataUrl,
+        producto_imagen_nombre: file.name || 'Foto adjunta',
+      }));
       setShowProductPhotoBox(true);
     } catch (err) {
       setError(err.message || 'No se pudo procesar la foto del producto.');
-    } finally {
-      e.target.value = '';
     }
+  };
+
+  const handleProductPhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    await processProductPhotoFile(file);
+    e.target.value = '';
+  };
+
+  const handleProductPhotoDrop = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingPhoto(false);
+    const file = e.dataTransfer?.files?.[0];
+    await processProductPhotoFile(file);
   };
 
   const counts = useMemo(() => {
@@ -1364,9 +1385,18 @@ export default function CampaignsPage() {
 
             <form className="contact-form" onSubmit={handleGeneratePilot}>
               <div className="form-field pilot-context-field">
-                <label htmlFor="pilot-contexto" className="form-label">
-                  Pega aquí el texto o investigación previa de la IA (opcional)
-                </label>
+                <div className="pilot-context-head">
+                  <label htmlFor="pilot-contexto" className="form-label" style={{ marginBottom: 0 }}>
+                    Pega aquí el texto o investigación previa de la IA (opcional)
+                  </label>
+                  {pilotForm.producto_imagen_url && (
+                    <span className="pilot-photo-attached-badge">
+                      <CheckCircle2 size={13} />
+                      {pilotForm.producto_imagen_nombre || 'Foto adjunta'}
+                    </span>
+                  )}
+                </div>
+
                 <textarea
                   id="pilot-contexto"
                   rows={4}
@@ -1377,79 +1407,104 @@ export default function CampaignsPage() {
                     setPilotForm((p) => ({ ...p, contexto_texto: e.target.value }))
                   }
                 />
-                <span className="hero-note">
-                  Si pegas contexto aquí, los demás campos pasan a ser opcionales y la IA extraerá
-                  automáticamente ofertas, precios, titular y beneficios reales.
-                </span>
-              </div>
 
-              <div className="pilot-photo-toggle-wrap">
-                <button
-                  type="button"
-                  className={`btn btn-pill ${pilotForm.producto_imagen_url ? 'btn-volt' : 'btn-lilac'}`}
-                  style={{ fontSize: '0.84rem', padding: '8px 16px' }}
-                  aria-expanded={Boolean(showProductPhotoBox || pilotForm.producto_imagen_url)}
-                  onClick={() => setShowProductPhotoBox((prev) => !prev)}
-                >
-                  <ImagePlus size={16} />{' '}
-                  {pilotForm.producto_imagen_url
-                    ? 'Foto del producto lista ✓'
-                    : 'Subir foto del producto (opcional)'}
-                </button>
+                <div className="pilot-context-footer">
+                  <span className="hero-note">
+                    La IA extraerá ofertas, precios, titular y beneficios reales de tu descripción.
+                  </span>
 
-                {(showProductPhotoBox || pilotForm.producto_imagen_url) && (
-                  <div className="pilot-photo-drawer">
-                    <div className="pilot-photo-drawer-controls">
+                  <button
+                    type="button"
+                    className="pilot-photo-trigger"
+                    aria-expanded={showProductPhotoBox}
+                    onClick={() => setShowProductPhotoBox((prev) => !prev)}
+                  >
+                    <ImagePlus size={15} />
+                    <span>Subir foto del producto</span>
+                    <span className="pilot-photo-optional-tag">Opcional</span>
+                    <ChevronDown
+                      size={15}
+                      className={`pilot-photo-chevron ${showProductPhotoBox ? 'open' : ''}`}
+                    />
+                  </button>
+                </div>
+
+                {showProductPhotoBox && (
+                  <div className="pilot-photo-collapse">
+                    <input
+                      id="pilot-product-photo"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      style={{ display: 'none' }}
+                      onChange={handleProductPhotoChange}
+                    />
+
+                    {!pilotForm.producto_imagen_url ? (
                       <label
                         htmlFor="pilot-product-photo"
-                        className="btn btn-primary btn-pill"
-                        style={{ cursor: 'pointer', fontSize: '0.82rem', padding: '7px 14px' }}
+                        className={`pilot-photo-dropzone ${isDraggingPhoto ? 'dragging' : ''}`}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsDraggingPhoto(true);
+                        }}
+                        onDragLeave={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsDraggingPhoto(false);
+                        }}
+                        onDrop={handleProductPhotoDrop}
                       >
-                        <ImagePlus size={15} />{' '}
-                        {pilotForm.producto_imagen_url
-                          ? 'Cambiar foto'
-                          : 'Seleccionar imagen (PNG, JPG o WEBP)'}
+                        <span className="pilot-photo-drop-icon" aria-hidden="true">
+                          <UploadCloud size={22} />
+                        </span>
+                        <div className="pilot-photo-drop-text">
+                          <strong>Haz clic aquí o arrastra la foto de tu producto</strong>
+                          <span>
+                            Formatos PNG, JPG o WEBP · Si no subes una, la IA la generará por ti.
+                          </span>
+                        </div>
+                        <span className="pilot-photo-choose-pill">Elegir archivo</span>
                       </label>
-                      <input
-                        id="pilot-product-photo"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        style={{ display: 'none' }}
-                        onChange={handleProductPhotoChange}
-                      />
-                      {pilotForm.producto_imagen_url && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-pill"
-                          style={{ fontSize: '0.8rem', padding: '7px 12px' }}
-                          onClick={() => {
-                            setPilotForm((p) => ({ ...p, producto_imagen_url: '' }));
-                            setShowProductPhotoBox(false);
-                          }}
-                        >
-                          <Trash2 size={14} /> Quitar foto
-                        </button>
-                      )}
-                    </div>
-
-                    {pilotForm.producto_imagen_url ? (
-                      <div className="pilot-photo-preview-row">
+                    ) : (
+                      <div className="pilot-photo-preview-card">
                         <img
                           src={pilotForm.producto_imagen_url}
                           alt="Vista previa del producto"
-                          className="pilot-photo-thumb"
+                          className="pilot-photo-thumb-56"
                         />
-                        <span className="hero-note">
-                          Esta foto real se integrará en la pieza publicitaria en lugar de generar
-                          una imagen en Cloudflare.
-                        </span>
+                        <div className="pilot-photo-preview-info">
+                          <strong>{pilotForm.producto_imagen_nombre || 'Imagen del producto'}</strong>
+                          <span className="pilot-photo-ready-status">
+                            <CheckCircle2 size={14} /> Imagen lista para la pieza gráfica
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-pill"
+                          style={{ fontSize: '0.78rem', padding: '6px 12px' }}
+                          onClick={() =>
+                            setPilotForm((p) => ({
+                              ...p,
+                              producto_imagen_url: '',
+                              producto_imagen_nombre: '',
+                            }))
+                          }
+                        >
+                          <Trash2 size={13} /> Quitar
+                        </button>
                       </div>
-                    ) : (
-                      <span className="hero-note">
-                        Sube una foto real de tu producto para usarla en la pieza gráfica, o cierra
-                        este cuadro para generarla con IA.
-                      </span>
                     )}
+
+                    <div className="pilot-photo-collapse-foot">
+                      <button
+                        type="button"
+                        className="pilot-photo-hide-link"
+                        onClick={() => setShowProductPhotoBox(false)}
+                      >
+                        Ocultar y generar imagen con IA
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
