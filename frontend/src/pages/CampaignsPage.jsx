@@ -239,6 +239,7 @@ export default function CampaignsPage() {
   }));
   const [pilotDraft, setPilotDraft] = useState(() => readPilotBuilderState(pilotUserId)?.pilotDraft || null);
   const [pilotLoading, setPilotLoading] = useState(false);
+  const [pilotError, setPilotError] = useState('');
   const [pilotSaving, setPilotSaving] = useState(false);
   const [activeChannelPreview, setActiveChannelPreview] = useState(
     () => readPilotBuilderState(pilotUserId)?.activeChannelPreview || 'instagram'
@@ -713,11 +714,11 @@ export default function CampaignsPage() {
     e.preventDefault();
     if (!canWrite || pilotLoading) return;
     setPilotLoading(true);
-    setError('');
-    setNotice('');
-    setPilotDraft(null);
-    removeStoredKey(pilotDraftKey);
     try {
+      setError('');
+      setPilotError('');
+      setNotice('');
+      setPilotDraft(null);
       const channelsArr = pilotForm.canales
         .split(',')
         .map((c) => c.trim())
@@ -762,10 +763,11 @@ export default function CampaignsPage() {
         setActiveChannelPreview('instagram');
       }
     } catch (err) {
-      setError(
+      const msg =
         err.message ||
-          'No se pudo generar el Piloto Visual con IA (verifica la clave de IA en backend).'
-      );
+        'No se pudo generar el Piloto Visual con IA (verifica la clave de IA en backend).';
+      setError(msg);
+      setPilotError(msg);
     } finally {
       setPilotLoading(false);
     }
@@ -1583,6 +1585,12 @@ export default function CampaignsPage() {
                   />
                 </div>
               </div>
+
+              {pilotError && (
+                <div className="form-alert form-alert-error" role="alert">
+                  {pilotError}
+                </div>
+              )}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <button
