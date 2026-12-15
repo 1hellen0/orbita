@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
+import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { brandsApi, competitorsApi, geoApi, agentsApi, campaignsApi } from '../services/api';
 
@@ -206,6 +207,8 @@ export default function GeoCompetitorsPage() {
   const [queryAgentLoading, setQueryAgentLoading] = useState(null); // { queryId, agent: 'observer' | 'mentions' } | null
   const [editingQueryId, setEditingQueryId] = useState(null);
   const [editQueryText, setEditQueryText] = useState('');
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
@@ -431,18 +434,27 @@ export default function GeoCompetitorsPage() {
     }
   };
 
-  const handleDeleteQuery = async (queryId) => {
-    if (!canWrite || !window.confirm('¿Eliminar esta consulta GEO?')) return;
-    setBusyAction(`del-q-${queryId}`);
-    setError('');
-    try {
-      await geoApi.deleteQuery(queryId);
-      await loadAll();
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar la consulta GEO.');
-    } finally {
-      setBusyAction('');
-    }
+  const handleDeleteQuery = (queryId) => {
+    if (!canWrite) return;
+    setConfirmState({
+      title: 'Eliminar consulta GEO',
+      message: '¿Seguro que deseas eliminar esta consulta GEO?',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusyAction(`del-q-${queryId}`);
+        setError('');
+        try {
+          await geoApi.deleteQuery(queryId);
+          await loadAll();
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar la consulta GEO.');
+        } finally {
+          setBusyAction('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleSendGeoToPilot = (rawText) => {
@@ -498,36 +510,54 @@ export default function GeoCompetitorsPage() {
     }
   };
 
-  const handleDeleteBrand = async (brand) => {
-    if (!canWrite || !window.confirm(`¿Eliminar la marca "${brand.nombre}"?`)) return;
-    setBusyAction(`del-brand-${brand.id}`);
-    setError('');
-    setNotice('');
-    try {
-      await geoApi.deleteBrand(brand.id);
-      setNotice(`Marca "${brand.nombre}" eliminada.`);
-      await loadAll();
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar la marca.');
-    } finally {
-      setBusyAction('');
-    }
+  const handleDeleteBrand = (brand) => {
+    if (!canWrite) return;
+    setConfirmState({
+      title: 'Eliminar marca propia',
+      message: `¿Seguro que deseas eliminar la marca "${brand.nombre}"?`,
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusyAction(`del-brand-${brand.id}`);
+        setError('');
+        setNotice('');
+        try {
+          await geoApi.deleteBrand(brand.id);
+          setNotice(`Marca "${brand.nombre}" eliminada.`);
+          await loadAll();
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar la marca.');
+        } finally {
+          setBusyAction('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
-  const handleDeleteCompetitor = async (comp) => {
-    if (!canWrite || !window.confirm(`¿Eliminar el competidor "${comp.nombre}"?`)) return;
-    setBusyAction(`del-comp-${comp.id}`);
-    setError('');
-    setNotice('');
-    try {
-      await geoApi.deleteCompetitor(comp.id);
-      setNotice(`Competidor "${comp.nombre}" eliminado.`);
-      await loadAll();
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar el competidor.');
-    } finally {
-      setBusyAction('');
-    }
+  const handleDeleteCompetitor = (comp) => {
+    if (!canWrite) return;
+    setConfirmState({
+      title: 'Eliminar competidor',
+      message: `¿Seguro que deseas eliminar el competidor "${comp.nombre}"?`,
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusyAction(`del-comp-${comp.id}`);
+        setError('');
+        setNotice('');
+        try {
+          await geoApi.deleteCompetitor(comp.id);
+          setNotice(`Competidor "${comp.nombre}" eliminado.`);
+          await loadAll();
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar el competidor.');
+        } finally {
+          setBusyAction('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleCreateQuery = async (e) => {
@@ -1456,6 +1486,16 @@ export default function GeoCompetitorsPage() {
           )}
         </section>
       </div>
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        loading={confirmLoading}
+        onConfirm={() => confirmState?.onConfirm?.()}
+        onCancel={() => {
+          if (!confirmLoading) setConfirmState(null);
+        }}
+      />
     </AppLayout>
   );
 }

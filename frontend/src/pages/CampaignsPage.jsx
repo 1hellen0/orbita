@@ -23,6 +23,7 @@ import {
   FileUp,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
+import ConfirmModal from '../components/ConfirmModal';
 import PilotAdGraphic from '../components/PilotAdGraphic';
 import AgentResultViewer from '../components/AgentResultViewer';
 import { useAuth } from '../context/AuthContext';
@@ -252,6 +253,8 @@ export default function CampaignsPage() {
     valor_objetivo: '',
     valor_actual: '',
   });
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   // Visual Campaign Pilot Builder state. Se restaura de forma síncrona desde la clave fija
   // `orbita_pilot_builder_state_v1` (ligada al id del usuario), se guarda en cada cambio
@@ -691,25 +694,31 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleDeleteCampaign = async () => {
+  const handleDeleteCampaign = () => {
     if (!canWrite || !selectedCampaign) return;
-    if (!window.confirm(`¿Eliminar la campaña "${selectedCampaign.nombre}" y todos sus registros?`)) {
-      return;
-    }
-    setBusy('delete-camp');
-    setError('');
-    setNotice('');
-    try {
-      await campaignsApi.deleteCampaign(selectedCampaign.id);
-      setCampaigns((prev) => prev.filter((c) => c.id !== selectedCampaign.id));
-      setSelectedId(null);
-      setEditingCampaign(false);
-      setNotice('Campaña eliminada correctamente.');
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar la campaña.');
-    } finally {
-      setBusy('');
-    }
+    setConfirmState({
+      title: 'Eliminar campaña',
+      message: `¿Eliminar la campaña "${selectedCampaign.nombre}" y todos sus registros? Esta acción no se puede deshacer.`,
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusy('delete-camp');
+        setError('');
+        setNotice('');
+        try {
+          await campaignsApi.deleteCampaign(selectedCampaign.id);
+          setCampaigns((prev) => prev.filter((c) => c.id !== selectedCampaign.id));
+          setSelectedId(null);
+          setEditingCampaign(false);
+          setNotice('Campaña eliminada correctamente.');
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar la campaña.');
+        } finally {
+          setBusy('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleSaveTaskEdit = async (taskId) => {
@@ -730,18 +739,27 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleDeleteTask = async (taskId) => {
-    if (!canWrite || !selectedCampaign || !window.confirm('¿Eliminar esta tarea?')) return;
-    setBusy(`del-task-${taskId}`);
-    setError('');
-    try {
-      await campaignsApi.deleteTask(selectedCampaign.id, taskId);
-      await loadDetail(selectedCampaign.id);
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar la tarea.');
-    } finally {
-      setBusy('');
-    }
+  const handleDeleteTask = (taskId) => {
+    if (!canWrite || !selectedCampaign) return;
+    setConfirmState({
+      title: 'Eliminar tarea',
+      message: '¿Seguro que deseas eliminar esta tarea de la campaña?',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusy(`del-task-${taskId}`);
+        setError('');
+        try {
+          await campaignsApi.deleteTask(selectedCampaign.id, taskId);
+          await loadDetail(selectedCampaign.id);
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar la tarea.');
+        } finally {
+          setBusy('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleSaveGoalEdit = async (goalId) => {
@@ -766,32 +784,50 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleDeleteGoal = async (goalId) => {
-    if (!canWrite || !selectedCampaign || !window.confirm('¿Eliminar esta meta KPI?')) return;
-    setBusy(`del-goal-${goalId}`);
-    setError('');
-    try {
-      await campaignsApi.deleteGoal(selectedCampaign.id, goalId);
-      await loadDetail(selectedCampaign.id);
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar la meta.');
-    } finally {
-      setBusy('');
-    }
+  const handleDeleteGoal = (goalId) => {
+    if (!canWrite || !selectedCampaign) return;
+    setConfirmState({
+      title: 'Eliminar meta KPI',
+      message: '¿Seguro que deseas eliminar esta meta KPI de la campaña?',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusy(`del-goal-${goalId}`);
+        setError('');
+        try {
+          await campaignsApi.deleteGoal(selectedCampaign.id, goalId);
+          await loadDetail(selectedCampaign.id);
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar la meta.');
+        } finally {
+          setBusy('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
-  const handleDeleteMetric = async (metricId) => {
-    if (!canWrite || !selectedCampaign || !window.confirm('¿Eliminar este registro de métrica?')) return;
-    setBusy(`del-metric-${metricId}`);
-    setError('');
-    try {
-      await campaignsApi.deleteMetric(selectedCampaign.id, metricId);
-      await loadDetail(selectedCampaign.id);
-    } catch (err) {
-      setError(err.message || 'No se pudo eliminar la métrica.');
-    } finally {
-      setBusy('');
-    }
+  const handleDeleteMetric = (metricId) => {
+    if (!canWrite || !selectedCampaign) return;
+    setConfirmState({
+      title: 'Eliminar métrica',
+      message: '¿Seguro que deseas eliminar este registro de métrica?',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setBusy(`del-metric-${metricId}`);
+        setError('');
+        try {
+          await campaignsApi.deleteMetric(selectedCampaign.id, metricId);
+          await loadDetail(selectedCampaign.id);
+          setConfirmState(null);
+        } catch (err) {
+          setError(err.message || 'No se pudo eliminar la métrica.');
+        } finally {
+          setBusy('');
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleAddTask = async (e) => {
@@ -2973,6 +3009,16 @@ export default function CampaignsPage() {
           </section>
         )}
       </div>
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        loading={confirmLoading}
+        onConfirm={() => confirmState?.onConfirm?.()}
+        onCancel={() => {
+          if (!confirmLoading) setConfirmState(null);
+        }}
+      />
     </AppLayout>
   );
 }

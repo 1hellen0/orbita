@@ -11,6 +11,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
+import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { campaignsApi, reportsApi } from '../services/api';
 
@@ -49,6 +50,8 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deletingReportId, setDeletingReportId] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   const [campaigns, setCampaigns] = useState([]);
   const [detailsByCamp, setDetailsByCamp] = useState({});
@@ -355,19 +358,25 @@ export default function HistoryPage() {
                                 className="btn btn-secondary"
                                 style={{ padding: '3px 8px', fontSize: '0.72rem' }}
                                 disabled={deletingReportId === rep.id}
-                                onClick={async () => {
-                                  if (!window.confirm(`¿Eliminar el informe "${rep.titulo || 'Informe'}"?`)) {
-                                    return;
-                                  }
-                                  setDeletingReportId(rep.id);
-                                  try {
-                                    await reportsApi.deleteReport(rep.id);
-                                    setReports((prev) => prev.filter((r) => r.id !== rep.id));
-                                  } catch (err) {
-                                    setError(err.message || 'No se pudo eliminar el informe.');
-                                  } finally {
-                                    setDeletingReportId(null);
-                                  }
+                                onClick={() => {
+                                  setConfirmState({
+                                    title: 'Eliminar informe',
+                                    message: `¿Seguro que deseas eliminar el informe "${rep.titulo || 'Informe'}"?`,
+                                    onConfirm: async () => {
+                                      setConfirmLoading(true);
+                                      setDeletingReportId(rep.id);
+                                      try {
+                                        await reportsApi.deleteReport(rep.id);
+                                        setReports((prev) => prev.filter((r) => r.id !== rep.id));
+                                        setConfirmState(null);
+                                      } catch (err) {
+                                        setError(err.message || 'No se pudo eliminar el informe.');
+                                      } finally {
+                                        setDeletingReportId(null);
+                                        setConfirmLoading(false);
+                                      }
+                                    },
+                                  });
                                 }}
                               >
                                 {deletingReportId === rep.id ? '...' : 'Eliminar'}
@@ -397,6 +406,16 @@ export default function HistoryPage() {
           </div>
         )}
       </div>
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        loading={confirmLoading}
+        onConfirm={() => confirmState?.onConfirm?.()}
+        onCancel={() => {
+          if (!confirmLoading) setConfirmState(null);
+        }}
+      />
     </AppLayout>
   );
 }
