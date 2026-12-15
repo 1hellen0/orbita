@@ -185,6 +185,7 @@ function extractAiRecommendations(out) {
 
 export default function CampaignsPage() {
   const { user } = useAuth();
+  const isAdmin = user?.rol === 'administrador';
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const canViewAudit = user?.rol === 'administrador' || user?.rol === 'auditor';
   const orgName = user?.organizacion_nombre || 'Mi organización';
@@ -227,6 +228,8 @@ export default function CampaignsPage() {
   const [busy, setBusy] = useState('');
   const [aiResult, setAiResult] = useState(null);
   const [addedRecs, setAddedRecs] = useState({});
+  const [campTeamActivity, setCampTeamActivity] = useState([]);
+  const [campActivityLoading, setCampActivityLoading] = useState(false);
 
   // Visual Campaign Pilot Builder state. Se restaura de forma síncrona desde la clave fija
   // `orbita_pilot_builder_state_v1` (ligada al id del usuario), se guarda en cada cambio
@@ -511,6 +514,31 @@ export default function CampaignsPage() {
       loadDetail(selectedId);
     }
   }, [selectedId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAdmin || !selectedId) {
+      setCampTeamActivity([]);
+      return () => {
+        active = false;
+      };
+    }
+    setCampActivityLoading(true);
+    campaignsApi
+      .getTeamActivity(selectedId)
+      .then((res) => {
+        if (active) setCampTeamActivity(res?.actividad || []);
+      })
+      .catch(() => {
+        if (active) setCampTeamActivity([]);
+      })
+      .finally(() => {
+        if (active) setCampActivityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, selectedId]);
 
   const handleCreateCampaign = async (e) => {
     e.preventDefault();
@@ -2432,6 +2460,52 @@ export default function CampaignsPage() {
                           </div>
                         )}
                       </div>
+                    )}
+                  </div>
+                )}
+
+                {isAdmin && (
+                  <div className="team-activity-block" style={{ marginTop: 22 }}>
+                    <div className="team-activity-head">
+                      <div>
+                        <div className="eyebrow">SOLO ADMINISTRADOR</div>
+                        <h3 className="card-title" style={{ marginBottom: 0 }}>
+                          Actividad del equipo en esta campaña
+                        </h3>
+                      </div>
+                    </div>
+                    {campActivityLoading ? (
+                      <p className="hero-note">Cargando actividad del equipo...</p>
+                    ) : campTeamActivity.length === 0 ? (
+                      <p className="card-text">
+                        Aún no hay actividad registrada del equipo en esta campaña.
+                      </p>
+                    ) : (
+                      <ul className="team-activity-list">
+                        {campTeamActivity.map((ev) => (
+                          <li key={ev.id} className="team-activity-item">
+                            <div className="team-activity-main">
+                              <div className="team-activity-meta">
+                                <strong>{ev.usuario_nombre}</strong>
+                                <span className="status-pill status-pill-lilac">
+                                  {ev.usuario_rol}
+                                </span>
+                              </div>
+                              <p className="card-text">{ev.descripcion}</p>
+                            </div>
+                            <span className="mono-cell team-activity-date">
+                              {ev.fecha
+                                ? new Date(ev.fecha).toLocaleString('es-CR', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                : '—'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
                 )}

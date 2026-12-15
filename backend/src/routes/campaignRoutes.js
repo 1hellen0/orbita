@@ -32,6 +32,13 @@ router.get(
   requireRole('administrador'),
   campaignController.getTeamWorkload
 );
+router.get(
+  '/campaigns/team-activity',
+  authJwt,
+  requireOrgMembership,
+  requireRole('administrador'),
+  campaignController.getTeamActivity
+);
 router.post(
   '/campaigns/pilot-commit',
   authJwt,

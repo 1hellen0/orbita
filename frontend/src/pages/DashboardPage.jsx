@@ -74,6 +74,9 @@ export default function DashboardPage() {
 
   // Admin-only team supervision state
   const [teamWorkload, setTeamWorkload] = useState([]);
+  const [teamActivity, setTeamActivity] = useState([]);
+  const [activityCampaignFilter, setActivityCampaignFilter] = useState('');
+  const [teamActivityLoading, setTeamActivityLoading] = useState(false);
   const [teamAiLoading, setTeamAiLoading] = useState(false);
   const [teamAiResult, setTeamAiResult] = useState(null);
   const [teamAiError, setTeamAiError] = useState('');
@@ -85,17 +88,22 @@ export default function DashboardPage() {
       setLoading(true);
       setError('');
       try {
-        const [campRes, geoRes, execRes, teamRes] = await Promise.allSettled([
+        const [campRes, geoRes, execRes, teamRes, actRes] = await Promise.allSettled([
           campaignsApi.list(),
           geoApi.getEchoMap(),
           agentsApi.listExecutions(),
           isAdmin ? campaignsApi.getTeamWorkload() : Promise.resolve(null),
+          isAdmin ? campaignsApi.getTeamActivity() : Promise.resolve(null),
         ]);
 
         if (!active) return;
 
         if (isAdmin && teamRes.status === 'fulfilled' && teamRes.value) {
           setTeamWorkload(teamRes.value.miembros || []);
+        }
+
+        if (isAdmin && actRes.status === 'fulfilled' && actRes.value) {
+          setTeamActivity(actRes.value.actividad || []);
         }
 
         const campList =
@@ -593,6 +601,79 @@ export default function DashboardPage() {
                   )}
               </div>
             )}
+
+            <div className="team-activity-block">
+              <div className="team-activity-head">
+                <div>
+                  <h3 className="card-title" style={{ marginBottom: 2 }}>
+                    Actividad reciente del equipo
+                  </h3>
+                  <p className="hero-note">
+                    Línea de tiempo real de campañas, tareas, ejecuciones de IA y auditoría.
+                  </p>
+                </div>
+                <select
+                  aria-label="Filtrar actividad del equipo por campaña"
+                  className="form-input team-activity-select"
+                  value={activityCampaignFilter}
+                  onChange={async (e) => {
+                    const nextCampId = e.target.value;
+                    setActivityCampaignFilter(nextCampId);
+                    setTeamActivityLoading(true);
+                    try {
+                      const res = await campaignsApi.getTeamActivity(nextCampId || null);
+                      setTeamActivity(res?.actividad || []);
+                    } catch (_err) {
+                      setTeamActivity([]);
+                    } finally {
+                      setTeamActivityLoading(false);
+                    }
+                  }}
+                >
+                  <option value="">Todas las campañas</option>
+                  {campaigns.map((camp) => (
+                    <option key={camp.id} value={camp.id}>
+                      {camp.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {teamActivityLoading ? (
+                <p className="hero-note">Cargando actividad reciente...</p>
+              ) : teamActivity.length === 0 ? (
+                <p className="card-text">
+                  No hay actividad registrada para este filtro todavía.
+                </p>
+              ) : (
+                <ul className="team-activity-list">
+                  {teamActivity.map((ev) => (
+                    <li key={ev.id} className="team-activity-item">
+                      <div className="team-activity-main">
+                        <div className="team-activity-meta">
+                          <strong>{ev.usuario_nombre}</strong>
+                          <span className="status-pill status-pill-lilac">{ev.usuario_rol}</span>
+                          {ev.campana_nombre && (
+                            <span className="pill">{ev.campana_nombre}</span>
+                          )}
+                        </div>
+                        <p className="card-text">{ev.descripcion}</p>
+                      </div>
+                      <span className="mono-cell team-activity-date">
+                        {ev.fecha
+                          ? new Date(ev.fecha).toLocaleString('es-CR', {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '—'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
         )}
 

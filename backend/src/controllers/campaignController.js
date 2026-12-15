@@ -160,6 +160,22 @@ async function getTeamWorkload(req, res, next) {
   }
 }
 
+async function getTeamActivity(req, res, next) {
+  try {
+    const campanaId =
+      typeof req.query?.campanaId === 'string' && req.query.campanaId.trim()
+        ? req.query.campanaId.trim()
+        : null;
+    const result = await campaignService.getTeamActivity({
+      organizacionId: orgId(req),
+      campanaId,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function commitPilot(req, res, next) {
   try {
     const result = await campaignService.commitPilot({
@@ -198,5 +214,6 @@ module.exports = {
   updateAlertStatus,
   listAnalyses,
   getTeamWorkload,
+  getTeamActivity,
   commitPilot,
 };
