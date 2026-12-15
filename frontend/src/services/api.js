@@ -122,6 +122,12 @@ export const campaignsApi = {
   listAnalysis: (id) => api.get(`/campaigns/${id}/analysis`),
   updateAlertStatus: (alertId, estado) => api.patch(`/alerts/${alertId}/status`, { estado }),
   getTeamWorkload: () => api.get('/campaigns/team-workload'),
+  getTeamActivity: (campanaId) =>
+    api.get(
+      campanaId
+        ? `/campaigns/team-activity?campanaId=${encodeURIComponent(campanaId)}`
+        : '/campaigns/team-activity'
+    ),
   commitPilot: (payload) => api.post('/campaigns/pilot-commit', payload),
 };
 

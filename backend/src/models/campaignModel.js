@@ -520,6 +520,92 @@ async function listCampaignAnalyses(organizacionId, campanaId) {
   return res.rows;
 }
 
+async function getTeamActivityData({ organizacionId, campanaId = null, limit = 40 }) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 40, 1), 100);
+  const campFilter = campanaId ? 'AND c.id = $2' : '';
+  const params = campanaId ? [organizacionId, campanaId, safeLimit] : [organizacionId, safeLimit];
+  const limitParam = campanaId ? '$3' : '$2';
+
+  const [campanasRes, tareasRes, iaRes, analisisRes, auditoriaRes] = await Promise.all([
+    db.query(
+      `SELECT c.id AS campana_id, c.nombre AS campana_nombre, c.estado, c.creada_en AS fecha,
+              u.nombre AS usuario_nombre, m.rol AS usuario_rol
+       FROM campanas c
+       LEFT JOIN usuarios u ON u.id = c.creada_por
+       LEFT JOIN miembros_organizacion m ON m.organizacion_id = c.organizacion_id AND m.usuario_id = c.creada_por
+       WHERE c.organizacion_id = $1 ${campFilter}
+       ORDER BY c.creada_en DESC
+       LIMIT ${limitParam}`,
+      params
+    ),
+    db.query(
+      `SELECT t.id AS tarea_id, t.campana_id, c.nombre AS campana_nombre, t.titulo,
+              t.completada, t.creada_en, t.completada_en,
+              u.nombre AS usuario_nombre, m.rol AS usuario_rol
+       FROM tareas_campana t
+       JOIN campanas c ON c.id = t.campana_id AND c.organizacion_id = t.organizacion_id
+       LEFT JOIN usuarios u ON u.id = t.asignada_a
+       LEFT JOIN miembros_organizacion m ON m.organizacion_id = t.organizacion_id AND m.usuario_id = t.asignada_a
+       WHERE t.organizacion_id = $1 ${campanaId ? 'AND t.campana_id = $2' : ''}
+       ORDER BY COALESCE(t.completada_en, t.creada_en) DESC
+       LIMIT ${limitParam}`,
+      params
+    ),
+    db.query(
+      `SELECT e.id AS ejecucion_id, e.agente, e.estado, e.creada_en AS fecha,
+              COALESCE(e.parametros_json->>'campanaId', e.parametros_json->>'campana_id') AS campana_id,
+              c.nombre AS campana_nombre,
+              u.nombre AS usuario_nombre, m.rol AS usuario_rol
+       FROM ejecuciones_ia e
+       LEFT JOIN campanas c ON c.organizacion_id = e.organizacion_id
+         AND c.id::text = COALESCE(e.parametros_json->>'campanaId', e.parametros_json->>'campana_id')
+       LEFT JOIN usuarios u ON u.id = e.usuario_id
+       LEFT JOIN miembros_organizacion m ON m.organizacion_id = e.organizacion_id AND m.usuario_id = e.usuario_id
+       WHERE e.organizacion_id = $1
+         ${campanaId ? "AND COALESCE(e.parametros_json->>'campanaId', e.parametros_json->>'campana_id') = $2::text" : ''}
+       ORDER BY e.creada_en DESC
+       LIMIT ${limitParam}`,
+      params
+    ),
+    db.query(
+      `SELECT a.id AS analisis_id, a.campana_id, c.nombre AS campana_nombre, a.tipo, a.creado_en AS fecha,
+              u.nombre AS usuario_nombre, m.rol AS usuario_rol
+       FROM analisis_campana a
+       JOIN campanas c ON c.id = a.campana_id AND c.organizacion_id = a.organizacion_id
+       LEFT JOIN usuarios u ON u.id = a.creado_por
+       LEFT JOIN miembros_organizacion m ON m.organizacion_id = a.organizacion_id AND m.usuario_id = a.creado_por
+       WHERE a.organizacion_id = $1 ${campanaId ? 'AND a.campana_id = $2' : ''}
+       ORDER BY a.creado_en DESC
+       LIMIT ${limitParam}`,
+      params
+    ),
+    db.query(
+      `SELECT ev.id AS evento_id, ev.accion, ev.entidad, ev.entidad_id, ev.resultado, ev.creado_en AS fecha,
+              c.id AS campana_id, c.nombre AS campana_nombre,
+              u.nombre AS usuario_nombre, m.rol AS usuario_rol
+       FROM eventos_auditoria ev
+       LEFT JOIN campanas c ON c.organizacion_id = ev.organizacion_id AND c.id = ev.entidad_id
+       LEFT JOIN usuarios u ON u.id = ev.usuario_id
+       LEFT JOIN miembros_organizacion m ON m.organizacion_id = ev.organizacion_id AND m.usuario_id = ev.usuario_id
+       WHERE ev.organizacion_id = $1
+         AND ev.entidad IN ('campana', 'campanas', 'tarea', 'tareas_campana', 'analisis', 'analisis_campana')
+         ${campanaId ? 'AND ev.entidad_id = $2' : ''}
+       ORDER BY ev.creado_en DESC
+       LIMIT ${limitParam}`,
+      params
+    ),
+  ]);
+
+  return {
+    campanas: campanasRes.rows || [],
+    tareas: tareasRes.rows || [],
+    ejecuciones: iaRes.rows || [],
+    analisis: analisisRes.rows || [],
+    auditoria: auditoriaRes.rows || [],
+    limit: safeLimit,
+  };
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -540,5 +626,6 @@ module.exports = {
   updateAlertStatus,
   listCampaignAnalyses,
   getTeamWorkloadData,
+  getTeamActivityData,
   commitPilotTransaction,
 };

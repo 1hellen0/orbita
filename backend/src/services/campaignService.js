@@ -266,6 +266,95 @@ async function listAnalyses(organizacionId, campanaId) {
   return campaignModel.listCampaignAnalyses(organizacionId, campanaId);
 }
 
+async function getTeamActivity({ organizacionId, campanaId = null, limit = 40 }) {
+  const raw = await campaignModel.getTeamActivityData({ organizacionId, campanaId, limit });
+  const events = [];
+
+  (raw.campanas || []).forEach((c) => {
+    events.push({
+      id: `camp-${c.campana_id}`,
+      fecha: c.fecha,
+      usuario_nombre: c.usuario_nombre || 'Sistema',
+      usuario_rol: c.usuario_rol || 'equipo',
+      campana_id: c.campana_id,
+      campana_nombre: c.campana_nombre || 'Campaña',
+      tipo: 'campana',
+      descripcion: `Creó la campaña "${c.campana_nombre || 'Sin nombre'}" (${c.estado || 'borrador'})`,
+    });
+  });
+
+  (raw.tareas || []).forEach((t) => {
+    events.push({
+      id: `task-create-${t.tarea_id}`,
+      fecha: t.creada_en,
+      usuario_nombre: t.usuario_nombre || 'Sin asignar',
+      usuario_rol: t.usuario_rol || 'equipo',
+      campana_id: t.campana_id,
+      campana_nombre: t.campana_nombre || 'Campaña',
+      tipo: 'tarea',
+      descripcion: `Tarea asignada: "${t.titulo}"`,
+    });
+    if (t.completada && t.completada_en) {
+      events.push({
+        id: `task-done-${t.tarea_id}`,
+        fecha: t.completada_en,
+        usuario_nombre: t.usuario_nombre || 'Equipo',
+        usuario_rol: t.usuario_rol || 'equipo',
+        campana_id: t.campana_id,
+        campana_nombre: t.campana_nombre || 'Campaña',
+        tipo: 'tarea_completada',
+        descripcion: `Completó la tarea "${t.titulo}"`,
+      });
+    }
+  });
+
+  (raw.ejecuciones || []).forEach((e) => {
+    events.push({
+      id: `ia-${e.ejecucion_id}`,
+      fecha: e.fecha,
+      usuario_nombre: e.usuario_nombre || 'Sistema',
+      usuario_rol: e.usuario_rol || 'equipo',
+      campana_id: e.campana_id || null,
+      campana_nombre: e.campana_nombre || (e.campana_id ? 'Campaña' : 'General'),
+      tipo: 'ia',
+      descripcion: `Ejecutó el agente ${e.agente || 'IA'} (${e.estado || 'completada'})`,
+    });
+  });
+
+  (raw.analisis || []).forEach((a) => {
+    events.push({
+      id: `ana-${a.analisis_id}`,
+      fecha: a.fecha,
+      usuario_nombre: a.usuario_nombre || 'Sistema',
+      usuario_rol: a.usuario_rol || 'equipo',
+      campana_id: a.campana_id,
+      campana_nombre: a.campana_nombre || 'Campaña',
+      tipo: 'analisis',
+      descripcion: `Guardó análisis de campaña (${a.tipo || 'general'})`,
+    });
+  });
+
+  (raw.auditoria || []).forEach((ev) => {
+    events.push({
+      id: `aud-${ev.evento_id}`,
+      fecha: ev.fecha,
+      usuario_nombre: ev.usuario_nombre || 'Sistema',
+      usuario_rol: ev.usuario_rol || 'equipo',
+      campana_id: ev.campana_id || null,
+      campana_nombre: ev.campana_nombre || 'Organización',
+      tipo: 'auditoria',
+      descripcion: `Acción auditada: ${ev.accion} en ${ev.entidad} (${ev.resultado || 'ok'})`,
+    });
+  });
+
+  const actividad = events
+    .filter((item) => item.fecha)
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    .slice(0, raw.limit || 40);
+
+  return { actividad };
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -283,5 +372,6 @@ module.exports = {
   updateAlertStatus,
   listAnalyses,
   getTeamWorkload,
+  getTeamActivity,
   commitPilot,
 };
