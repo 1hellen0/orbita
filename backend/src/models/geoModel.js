@@ -110,11 +110,81 @@ async function deleteGeoQuery(organizacionId, id) {
   return result.rows[0] || null;
 }
 
+async function deleteBrandTransaction(organizacionId, id) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(`UPDATE campanas SET marca_id = NULL WHERE organizacion_id = $1 AND marca_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`UPDATE consultas_geo SET marca_id = NULL WHERE organizacion_id = $1 AND marca_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`UPDATE menciones_geo SET marca_id = NULL WHERE organizacion_id = $1 AND marca_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    const delRes = await client.query(
+      `DELETE FROM marcas WHERE organizacion_id = $1 AND id = $2 RETURNING id`,
+      [organizacionId, id]
+    );
+    if (!delRes.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query('COMMIT');
+    return delRes.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function deleteCompetitorTransaction(organizacionId, id) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM competidores_busqueda WHERE organizacion_id = $1 AND competidor_id = $2`,
+      [organizacionId, id]
+    );
+    await client.query(
+      `UPDATE hallazgos_competencia SET competidor_id = NULL WHERE organizacion_id = $1 AND competidor_id = $2`,
+      [organizacionId, id]
+    );
+    await client.query(
+      `UPDATE menciones_geo SET competidor_id = NULL WHERE organizacion_id = $1 AND competidor_id = $2`,
+      [organizacionId, id]
+    );
+    const delRes = await client.query(
+      `DELETE FROM competidores WHERE organizacion_id = $1 AND id = $2 RETURNING id`,
+      [organizacionId, id]
+    );
+    if (!delRes.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query('COMMIT');
+    return delRes.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   listGeoQueries,
   createGeoQuery,
   updateGeoQuery,
   deleteGeoQuery,
+  deleteBrandTransaction,
+  deleteCompetitorTransaction,
   listExecutions,
   listResponses,
   listMentions,

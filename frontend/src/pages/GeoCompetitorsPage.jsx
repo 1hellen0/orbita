@@ -498,6 +498,38 @@ export default function GeoCompetitorsPage() {
     }
   };
 
+  const handleDeleteBrand = async (brand) => {
+    if (!canWrite || !window.confirm(`¿Eliminar la marca "${brand.nombre}"?`)) return;
+    setBusyAction(`del-brand-${brand.id}`);
+    setError('');
+    setNotice('');
+    try {
+      await geoApi.deleteBrand(brand.id);
+      setNotice(`Marca "${brand.nombre}" eliminada.`);
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la marca.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleDeleteCompetitor = async (comp) => {
+    if (!canWrite || !window.confirm(`¿Eliminar el competidor "${comp.nombre}"?`)) return;
+    setBusyAction(`del-comp-${comp.id}`);
+    setError('');
+    setNotice('');
+    try {
+      await geoApi.deleteCompetitor(comp.id);
+      setNotice(`Competidor "${comp.nombre}" eliminado.`);
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar el competidor.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
   const handleCreateQuery = async (e) => {
     e.preventDefault();
     if (!canWrite || !newQueryText.trim()) return;
@@ -1097,8 +1129,19 @@ export default function GeoCompetitorsPage() {
               ) : (
                 <div className="audience-pills">
                   {brands.map((b) => (
-                    <span key={b.id} className="pill pill-dato">
-                      {b.nombre}
+                    <span key={b.id} className="pill pill-dato pill-removable">
+                      <span>{b.nombre}</span>
+                      {canWrite && (
+                        <button
+                          type="button"
+                          className="pill-remove-btn"
+                          aria-label={`Eliminar marca ${b.nombre}`}
+                          disabled={busyAction === `del-brand-${b.id}`}
+                          onClick={() => handleDeleteBrand(b)}
+                        >
+                          ×
+                        </button>
+                      )}
                     </span>
                   ))}
                 </div>
@@ -1130,8 +1173,19 @@ export default function GeoCompetitorsPage() {
               ) : (
                 <div className="audience-pills">
                   {competitors.map((c) => (
-                    <span key={c.id} className="pill">
-                      {c.nombre}
+                    <span key={c.id} className="pill pill-removable">
+                      <span>{c.nombre}</span>
+                      {canWrite && (
+                        <button
+                          type="button"
+                          className="pill-remove-btn"
+                          aria-label={`Eliminar competidor ${c.nombre}`}
+                          disabled={busyAction === `del-comp-${c.id}`}
+                          onClick={() => handleDeleteCompetitor(c)}
+                        >
+                          ×
+                        </button>
+                      )}
                     </span>
                   ))}
                 </div>

@@ -45,6 +45,21 @@ router.delete(
   geoController.deleteQuery
 );
 
+router.delete(
+  '/brands/:id',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  geoController.deleteBrand
+);
+router.delete(
+  '/competitors/:id',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  geoController.deleteCompetitor
+);
+
 router.get('/executions', authJwt, requireRole(...READ_ROLES), requireOrgMembership, geoController.listExecutions);
 router.get('/echo-map', authJwt, requireRole(...READ_ROLES), requireOrgMembership, geoController.getEchoMap);
 

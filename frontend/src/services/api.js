@@ -153,6 +153,8 @@ export const geoApi = {
   deleteQuery: (id) => api.delete(`/geo/queries/${id}`),
   listExecutions: () => api.get('/geo/executions'),
   getEchoMap: () => api.get('/geo/echo-map'),
+  deleteBrand: (id) => api.delete(`/geo/brands/${id}`),
+  deleteCompetitor: (id) => api.delete(`/geo/competitors/${id}`),
 };
 
 export const agentsApi = {

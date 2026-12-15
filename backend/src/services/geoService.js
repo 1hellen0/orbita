@@ -37,6 +37,22 @@ async function deleteQuery({ organizacionId, id }) {
   return { deleted: true, id: deleted.id };
 }
 
+async function deleteBrand({ organizacionId, id }) {
+  const deleted = await geoModel.deleteBrandTransaction(organizacionId, id);
+  if (!deleted) {
+    throw notFound('Marca no encontrada en esta organización.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
+async function deleteCompetitor({ organizacionId, id }) {
+  const deleted = await geoModel.deleteCompetitorTransaction(organizacionId, id);
+  if (!deleted) {
+    throw notFound('Competidor no encontrado en esta organización.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
 async function listExecutions(organizacionId) {
   const [ejecuciones, respuestas, menciones, fuentes] = await Promise.all([
     geoModel.listExecutions(organizacionId),
@@ -187,6 +203,8 @@ module.exports = {
   createQuery,
   updateQuery,
   deleteQuery,
+  deleteBrand,
+  deleteCompetitor,
   listExecutions,
   getEchoMap,
 };

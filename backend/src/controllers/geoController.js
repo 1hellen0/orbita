@@ -69,11 +69,37 @@ async function deleteQuery(req, res, next) {
   }
 }
 
+async function deleteBrand(req, res, next) {
+  try {
+    const result = await geoService.deleteBrand({
+      organizacionId: orgId(req),
+      id: req.params.id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteCompetitor(req, res, next) {
+  try {
+    const result = await geoService.deleteCompetitor({
+      organizacionId: orgId(req),
+      id: req.params.id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listQueries,
   createQuery,
   updateQuery,
   deleteQuery,
+  deleteBrand,
+  deleteCompetitor,
   listExecutions,
   getEchoMap,
 };
