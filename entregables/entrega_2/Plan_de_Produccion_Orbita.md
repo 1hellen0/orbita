@@ -68,7 +68,7 @@ flowchart LR
     FE -->|"HTTPS REST + JWT\nCORS restringido"| BE["Backend API\nNode.js + Express\n(Render)"]
     N8N["n8n (diseño visual)\n3 Workflows\n(wf-01, wf-02, wf-03)"] -.->|"HTTPS REST + JWT (diseño)"| BE
     BE -->|"SSL / pg pool\n(Sin Data API)"| DB[("PostgreSQL\nSupabase\n26 tablas + tokens_revocados")]
-    BE -->|"HTTPS API Key"| AI["Proveedor IA\nDeepSeek / Gemini\n(aiProvider.js)"]
+    BE -->|"HTTPS API Key"| AI["Proveedor IA\nDeepSeek / Gemini / Cloudflare FLUX.1\n(aiProvider.js)"]
     BE -->|"HTTPS API Key"| TAV["Tavily Search API\n(Búsqueda web)"]
 ```
 
@@ -82,7 +82,8 @@ flowchart LR
 | **Backend (`backend/`)** | **Render (Web Service)** | Despliegue continuo desde GitHub con `Root Directory: backend`, `Start Command: npm start` (`node src/server.js`), soporte Node `>=20.0.0`, HTTPS automático y panel integrado de variables de entorno y logs. |
 | **Base de datos SQL** | **Supabase (PostgreSQL directo)** | PostgreSQL gestionado con conexión directa vía `DATABASE_URL` + SSL desde Express (`pg`). **Data API y Supabase Auth deshabilitados** para mantener el control total en el backend propio. |
 | **Workflows (`n8n/`)** | **n8n (diseño visual; sin instancia Cloud activa)** | Permite importar directamente los 3 JSON del repositorio (`wf-01`, `wf-02`, `wf-03`), ejecutar disparadores `Schedule` y `Webhook` sobre HTTPS y gestionar variables (`ORB_API_URL`, `ORB_N8N_EMAIL`, `ORB_N8N_PASSWORD`) sin exponerlas en el código. |
-| **Agentes de IA** | **DeepSeek (`deepseek-chat`) / Google Gemini (`gemini-2.5-flash`)** | Intercambiables mediante `AI_PROVIDER` en `backend/src/services/ai/aiProvider.js`. Costo reducido por token, modo JSON estructurado y timeouts controlados (`AbortController`). |
+| **Agentes de IA** | **DeepSeek (`deepseek-chat`) / Google Gemini (`gemini-2.5-flash`)** | Intercambiables mediante `AI_PROVIDER` en `backend/src/services/ai/aiProvider.js`. Costo reducido por token, modo JSON estructurado y timeouts controlados (`AbortController`). Visor estructurado de resultados (`AgentResultViewer`) en frontend y Piloto Visual multi-layout (`vitrina`, `split`, `hero`, `fondo`) con foto de producto opcional. |
+| **Generación de imágenes** | **Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`)** | Generación de fondos/piezas publicitarias para el Piloto Visual de Campaña con timeout controlado y fallback limpio cuando no se adjunta foto de producto. |
 | **Búsqueda web** | **Tavily Search API** | Plan gratuito con cuota mensual apta para demostración académica y respuestas limpias orientadas a agentes de IA (`POST https://api.tavily.com/search`). |
 
 ---
@@ -128,6 +129,7 @@ flowchart LR
 - `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` (`deepseek-chat`)
 - `GEMINI_API_KEY`, `GEMINI_MODEL` (`gemini-2.5-flash`)
 - `TAVILY_API_KEY`
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` *(opcional: habilita generación de imágenes con `@cf/black-forest-labs/flux-1-schnell` en el Piloto Visual)*
 
 ### Frontend (Vercel — Environment Variables)
 - `VITE_API_URL` (URL pública del backend en Render terminada en `/api`)
@@ -142,7 +144,7 @@ flowchart LR
 ## 9. Base de datos en producción
 
 - **Motor:** PostgreSQL gestionado en Supabase (entorno `orbita dev` / producción).
-- **Esquema real:** 26 tablas relacionales + 12 tipos `ENUM` definidos en `supabase/migrations/20261205000000_campaign_geo_governance_v2.sql`, más la tabla `tokens_revocados` en `supabase/migrations/20261208000000_revoked_tokens.sql` para revocación real de JWT al cerrar sesión.
+- **Esquema real:** 26 tablas relacionales + 12 tipos `ENUM` definidos en `supabase/migrations/20261205000000_campaign_geo_governance_v2.sql`, más las migraciones incrementales `20261208000000_revoked_tokens.sql` (`tokens_revocados` para revocación real de JWT al cerrar sesión), `20261210000000_ejecuciones_ia_resultado_json.sql` (`resultado_json` en `ejecuciones_ia`), `20261210000001_informes_resumen.sql` (`resumen` en `informes`) y `20261211000000_organizaciones_libro_marca.sql` (`libro_marca_json` en `organizaciones`, con carga de Libro de Marca en PDF mediante `pdf-parse`).
 - **Carga de datos iniciales:** `database/seeds/seed.sql` (idempotente mediante UUIDs determinísticos y `ON CONFLICT DO NOTHING`) crea la organización demo `Órbita Demo Studio`, 4 usuarios demo (uno por rol), campaña demo y métricas iniciales.
 - **Control de acceso:** Solo el servidor Express se conecta mediante `DATABASE_URL` sobre SSL. La Data API pública de Supabase permanece deshabilitada y el frontend no tiene `@supabase/supabase-js` instalado.
 
@@ -178,7 +180,7 @@ flowchart LR
 - **Autenticación propia:** Contraseñas cifradas con `bcrypt` (`10 rounds`), emisión de JWT firmados con `JWT_SECRET` y expiración (`8h`), y **revocación real en `POST /api/auth/logout`** almacenando el hash SHA-256 del token en `tokens_revocados` y validándolo en `authJwt.js`.
 - **Protección contra fuerza bruta:** `express-rate-limit` aplicado sobre `POST /api/auth/login` (máximo 20 intentos cada 15 minutos por IP).
 - **Control de acceso (RBAC + multi-tenant):** 4 roles (`administrador`, `analista`, `cliente`, `auditor`). `requireOrgMembership.js` valida pertenencia activa en PostgreSQL y refresca `req.user.rol` desde la BD en cada petición protegida.
-- **Cabeceras y CORS:** `helmet()` habilitado, límite de payload `express.json({ limit: '1mb' })` y `cors` restringido estrictamente a `CORS_ORIGIN`.
+- **Cabeceras y CORS:** `helmet()` habilitado, límite de payload `express.json({ limit: '8mb' })` (para soportar carga de foto de producto en el Piloto Visual y PDF de Libro de Marca) y `cors` restringido estrictamente a `CORS_ORIGIN`.
 - **Protección de datos (Ley N.° 8968 de Costa Rica):** Aceptación explícita de Términos y Política de Privacidad registrada en `aceptaciones_documentos`, vista pública `/legal`, bitácora saneada `/auditoria` (sin contraseñas ni tokens) y flujo funcional de eliminación/anonimización en `/perfil` (`POST /api/governance/deletion-requests`).
 
 ---
@@ -211,8 +213,8 @@ flowchart LR
 ## 16. Pruebas posteriores
 
 ### 16.1 Calidad verificada en desarrollo (pre-despliegue)
-- **Backend (`cd backend && npm test`):** `12 passed, 12 total` suites · `46 passed, 46 total` tests Jest (autenticación, logout/revocación JWT, gobernanza, campañas, GEO/Mapa de Ecos, 10 agentes y catálogo `GET /api/agents`, Supervisión de equipo, Piloto de campaña, DeepSeek/Gemini, Tavily y RBAC).
-- **Frontend (`cd frontend && npm run build`):** Compilación Vite sin errores ni warnings, verificada el 9/12/2026 (`vite v6.4.6`, `1610 modules transformed`, `built in 3.29s`).
+- **Backend (`cd backend && npm test`):** `15 passed, 15 total` suites · `69 passed, 69 total` tests Jest (autenticación, logout/revocación JWT, gobernanza, campañas, GEO/Mapa de Ecos, 10 agentes y catálogo `GET /api/agents`, Supervisión de equipo, Piloto de campaña multi-layout + Cloudflare Workers AI, carga de Libro de Marca en PDF con `pdf-parse`, DeepSeek/Gemini, Tavily y RBAC).
+- **Frontend (`cd frontend && npm run build`):** Compilación Vite sin errores ni warnings (`vite build` con `AgentResultViewer` y Piloto Visual multi-layout).
 
 ### 16.2 Credenciales de prueba por rol (`database/seeds/seed.sql`)
 > Contraseña de prueba local/evaluación: `password` *(entregada únicamente para revisión del profesor)*.
@@ -225,17 +227,17 @@ flowchart LR
 | `auditor` | `auditor.demo@orbita.example` | Solo lectura global + acceso a `/auditoria`; `403` en escrituras y agentes. |
 
 ### 16.3 Lista de verificación sobre la URL pública
-Evidencia visual de cada punto en la sección 16.4.
-- [ ] Frontend carga correctamente desde https://orbita-nu-six.vercel.app en computadora y en celular (`375x812`). Evidencia: 16.4.
-- [ ] Registro, inicio de sesión y cierre de sesión con revocación real de JWT funcionan correctamente. Evidencia: 16.4.
-- [ ] Vistas y rutas protegidas responden según el rol (`administrador`, `analista`, `cliente`, `auditor`). Evidencia: 16.4.
-- [ ] Agentes de IA responden desde producción (`https://orbita-h8lg.onrender.com`) y registran latencia/tokens en `/auditoria`. Evidencia: 16.4.
-- [ ] API externa Tavily devuelve resultados actualizados. Evidencia: 16.4.
-- [ ] Páginas `/legal` y `/perfil` (eliminación de cuenta Ley N.° 8968) disponibles y operativas. Evidencia: 16.4.
-- [ ] Vista `/historial` (Historial Operativo) disponible y filtrando por rol. Evidencia: 16.4.
-- [ ] Vista `/dashboard` (Supervisión de equipo, solo administrador) disponible. Evidencia: 16.4.
-- [ ] Vista `/campanas` (Piloto Visual de Campaña) genera propuesta y guarda de forma transaccional con `POST /api/campaigns/pilot-commit`. Evidencia: 16.4.
-- [ ] Sitio servido sobre HTTPS sin exponer credenciales en el navegador. Evidencia: 16.4.
+Verificación técnica sobre código y producción (capturas visuales finales pendientes de adjuntar en 16.4):
+- [x] Frontend carga correctamente desde https://orbita-nu-six.vercel.app en computadora y en celular (`375x812`). *(Capturas pendientes en 16.4).*
+- [x] Registro, inicio de sesión y cierre de sesión con revocación real de JWT funcionan correctamente. *(Capturas pendientes en 16.4).*
+- [x] Vistas y rutas protegidas responden según el rol (`administrador`, `analista`, `cliente`, `auditor`). *(Capturas pendientes en 16.4).*
+- [x] Agentes de IA responden desde producción (`https://orbita-h8lg.onrender.com`) y registran latencia/tokens en `/auditoria`. *(Capturas pendientes en 16.4).*
+- [x] API externa Tavily devuelve resultados actualizados. *(Capturas pendientes en 16.4).*
+- [x] Páginas `/legal` y `/perfil` (eliminación de cuenta Ley N.° 8968) disponibles y operativas. *(Capturas pendientes en 16.4).*
+- [x] Vista `/historial` (Historial Operativo) disponible y filtrando por rol. *(Capturas pendientes en 16.4).*
+- [x] Vista `/dashboard` (Supervisión de equipo, solo administrador) disponible. *(Capturas pendientes en 16.4).*
+- [x] Vista `/campanas` (Piloto Visual de Campaña multi-layout + Libro de Marca PDF) genera propuesta y guarda de forma transaccional con `POST /api/campaigns/pilot-commit`. *(Capturas pendientes en 16.4).*
+- [x] Sitio servido sobre HTTPS sin exponer credenciales en el navegador. *(Capturas pendientes en 16.4).*
 
 ### 16.4 Evidencia visual de demostración
 Las capturas de cada punto de la sección 16.3 corresponden a la evidencia visual de la demostración de la entrega. Los workflows de n8n no forman parte de esta evidencia, porque son diseños visuales sin instancia Cloud activa.
@@ -253,4 +255,4 @@ Las capturas de cada punto de la sección 16.3 corresponden a la evidencia visua
 
 ## 18. Conclusiones
 
-La arquitectura de **ÓRBITA** permite desplegar cada capa en un servicio especializado gratuito y escalable (Vercel + Render + Supabase PostgreSQL; n8n como diseño visual) manteniendo una separación estricta entre interfaz, lógica de negocio, datos y proveedores de IA. Con las 12 suites de pruebas (`46/46`), la revocación real de JWT, el control RBAC por organización y la alineación con la Ley N.° 8968 verificados localmente, el proyecto queda publicado en las URLs de la sección 1 (Vercel y Render), con la evidencia visual de la sección 16.4.
+La arquitectura de **ÓRBITA** permite desplegar cada capa en un servicio especializado gratuito y escalable (Vercel + Render + Supabase PostgreSQL; n8n como diseño visual) manteniendo una separación estricta entre interfaz, lógica de negocio, datos y proveedores de IA. Con las 15 suites de pruebas (`69/69`), la revocación real de JWT, el control RBAC por organización y la alineación con la Ley N.° 8968 verificados localmente, el proyecto queda publicado en las URLs de la sección 1 (Vercel y Render), con la evidencia visual pendiente de adjuntar en la sección 16.4.
