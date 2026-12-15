@@ -141,4 +141,126 @@ describe('GET /api/campaigns/team-workload y POST /api/agents/team-supervision',
     expect(res.body.resultado.revision_humana_requerida).toBe(true);
     expect(res.body.resultado.resumen_general).toBe('Carga balanceada.');
   });
+
+  test('administrador obtiene 200 en GET /api/campaigns/team-activity ordenado por fecha descendente', async () => {
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        return { rows: [{ id: 'm1', organizacion_id: orgId, usuario_id: adminId, rol: 'administrador', activo: true }] };
+      }
+      if (sql.includes('FROM campanas c')) {
+        return {
+          rows: [
+            {
+              campana_id: 'c1',
+              campana_nombre: 'Lanzamiento Q4',
+              estado: 'activa',
+              fecha: '2026-12-10T10:00:00Z',
+              usuario_nombre: 'Admin Demo',
+              usuario_rol: 'administrador',
+            },
+          ],
+        };
+      }
+      if (sql.includes('FROM tareas_campana t')) {
+        return {
+          rows: [
+            {
+              tarea_id: 't1',
+              campana_id: 'c1',
+              campana_nombre: 'Lanzamiento Q4',
+              titulo: 'Revisar copy',
+              completada: true,
+              creada_en: '2026-12-10T11:00:00Z',
+              completada_en: '2026-12-10T15:00:00Z',
+              usuario_nombre: 'Ana Analista',
+              usuario_rol: 'analista',
+            },
+          ],
+        };
+      }
+      if (sql.includes('FROM ejecuciones_ia e')) {
+        return {
+          rows: [
+            {
+              ejecucion_id: 'e1',
+              agente: 'campaign_monitor',
+              estado: 'completada',
+              fecha: '2026-12-10T16:00:00Z',
+              campana_id: 'c1',
+              campana_nombre: 'Lanzamiento Q4',
+              usuario_nombre: 'Admin Demo',
+              usuario_rol: 'administrador',
+            },
+          ],
+        };
+      }
+      if (sql.includes('FROM analisis_campana a')) {
+        return { rows: [] };
+      }
+      if (sql.includes('FROM eventos_auditoria ev')) {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    });
+
+    const res = await request(app)
+      .get('/api/campaigns/team-activity')
+      .set('Authorization', `Bearer ${signFor(adminId, 'administrador')}`);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.actividad)).toBe(true);
+    expect(res.body.actividad).toHaveLength(4);
+    expect(res.body.actividad[0].tipo).toBe('ia');
+    expect(res.body.actividad[1].tipo).toBe('tarea_completada');
+    expect(res.body.actividad[2].tipo).toBe('tarea');
+    expect(res.body.actividad[3].tipo).toBe('campana');
+  });
+
+  test('roles distintos de administrador reciben 403 en GET /api/campaigns/team-activity', async () => {
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        const uid = params[0];
+        const rol = uid === auditorId ? 'auditor' : 'analista';
+        return { rows: [{ id: 'm-x', organizacion_id: orgId, usuario_id: uid, rol, activo: true }] };
+      }
+      return { rows: [] };
+    });
+
+    const resAuditor = await request(app)
+      .get('/api/campaigns/team-activity')
+      .set('Authorization', `Bearer ${signFor(auditorId, 'auditor')}`);
+    expect(resAuditor.status).toBe(403);
+
+    const resAnalista = await request(app)
+      .get('/api/campaigns/team-activity')
+      .set('Authorization', `Bearer ${signFor(clienteId, 'analista')}`);
+    expect(resAnalista.status).toBe(403);
+  });
+
+  test('GET /api/campaigns/team-activity reenvía el filtro campanaId a las consultas SQL', async () => {
+    const campId = '30000000-0000-4000-8000-000000000099';
+    const capturedParams = [];
+
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        return { rows: [{ id: 'm1', organizacion_id: orgId, usuario_id: adminId, rol: 'administrador', activo: true }] };
+      }
+      if (sql.includes('FROM campanas c') || sql.includes('FROM tareas_campana t')) {
+        capturedParams.push(params);
+      }
+      return { rows: [] };
+    });
+
+    const res = await request(app)
+      .get(`/api/campaigns/team-activity?campanaId=${campId}`)
+      .set('Authorization', `Bearer ${signFor(adminId, 'administrador')}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.actividad).toEqual([]);
+    expect(capturedParams.length).toBeGreaterThanOrEqual(2);
+    expect(capturedParams.every((p) => p.includes(campId))).toBe(true);
+  });
 });
