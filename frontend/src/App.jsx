@@ -12,6 +12,7 @@ import ChatPage from './pages/ChatPage';
 import GeoCompetitorsPage from './pages/GeoCompetitorsPage';
 import CampaignsPage from './pages/CampaignsPage';
 import AuditGovernancePage from './pages/AuditGovernancePage';
+import ChartsPage from './pages/ChartsPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 export default function App() {
@@ -69,6 +70,14 @@ export default function App() {
         element={
           <ProtectedRoute allowedRoles={['administrador', 'auditor']}>
             <AuditGovernancePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/graficos"
+        element={
+          <ProtectedRoute>
+            <ChartsPage />
           </ProtectedRoute>
         }
       />
