@@ -1,8 +1,10 @@
+const bcrypt = require('bcrypt');
 const pdfParseModule = require('pdf-parse');
 const organizationModel = require('../models/organizationModel');
 const aiProvider = require('../services/ai/aiProvider');
 
 const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
+const BCRYPT_ROUNDS = 10;
 
 function orgId(req) {
   return (req.membership && req.membership.organizacion_id) || req.user.organizacion_id;
@@ -163,8 +165,101 @@ async function uploadBrandBookPdf(req, res, next) {
   }
 }
 
+async function listMembers(req, res, next) {
+  try {
+    const items = await organizationModel.listMembers(orgId(req));
+    return res.status(200).json({ items });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function createMember(req, res, next) {
+  try {
+    const nombre = String(req.body.nombre || '').trim();
+    const correo = String(req.body.correo || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const rol = String(req.body.rol || '').trim();
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const member = await organizationModel.createMemberTransaction({
+      organizacionId: orgId(req),
+      actorUserId: req.user.sub,
+      nombre,
+      correo,
+      passwordHash,
+      rol,
+    });
+
+    return res.status(201).json({ member });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function updateMember(req, res, next) {
+  try {
+    const targetUserId = req.params.userId;
+    const { rol, activo } = req.body;
+
+    if (targetUserId === req.user.sub) {
+      if (activo === false || (rol && rol !== 'administrador')) {
+        return res.status(400).json({
+          error: 'No puedes quitarte tu propio rol de administrador ni desactivarte a ti mismo.',
+        });
+      }
+    }
+
+    const member = await organizationModel.updateMember({
+      organizacionId: orgId(req),
+      actorUserId: req.user.sub,
+      targetUserId,
+      rol: rol || null,
+      activo: typeof activo === 'boolean' ? activo : null,
+    });
+
+    if (!member) {
+      return res.status(404).json({ error: 'Miembro no encontrado en la organización.' });
+    }
+
+    return res.status(200).json({ member });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteMember(req, res, next) {
+  try {
+    const targetUserId = req.params.userId;
+
+    if (targetUserId === req.user.sub) {
+      return res.status(400).json({
+        error: 'No puedes eliminar tu propia membresía de administrador.',
+      });
+    }
+
+    const deleted = await organizationModel.deleteMember({
+      organizacionId: orgId(req),
+      actorUserId: req.user.sub,
+      targetUserId,
+    });
+
+    if (!deleted) {
+      return res.status(404).json({ error: 'Miembro no encontrado en la organización.' });
+    }
+
+    return res.status(200).json({ deleted: true, usuario_id: targetUserId });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getBrandBook,
   updateBrandBook,
   uploadBrandBookPdf,
+  listMembers,
+  createMember,
+  updateMember,
+  deleteMember,
 };

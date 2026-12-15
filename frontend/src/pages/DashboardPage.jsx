@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
-import { campaignsApi, geoApi, agentsApi } from '../services/api';
+import { campaignsApi, geoApi, agentsApi, organizationsApi } from '../services/api';
 
 const ROLE_DESCRIPTIONS = [
   {
@@ -81,6 +81,18 @@ export default function DashboardPage() {
   const [teamAiResult, setTeamAiResult] = useState(null);
   const [teamAiError, setTeamAiError] = useState('');
 
+  // Admin-only members CRUD state
+  const [orgMembers, setOrgMembers] = useState([]);
+  const [memberForm, setMemberForm] = useState({
+    nombre: '',
+    correo: '',
+    password: '',
+    rol: 'analista',
+  });
+  const [memberBusy, setMemberBusy] = useState('');
+  const [memberError, setMemberError] = useState('');
+  const [memberNotice, setMemberNotice] = useState('');
+
   useEffect(() => {
     let active = true;
 
@@ -88,12 +100,13 @@ export default function DashboardPage() {
       setLoading(true);
       setError('');
       try {
-        const [campRes, geoRes, execRes, teamRes, actRes] = await Promise.allSettled([
+        const [campRes, geoRes, execRes, teamRes, actRes, memRes] = await Promise.allSettled([
           campaignsApi.list(),
           geoApi.getEchoMap(),
           agentsApi.listExecutions(),
           isAdmin ? campaignsApi.getTeamWorkload() : Promise.resolve(null),
           isAdmin ? campaignsApi.getTeamActivity() : Promise.resolve(null),
+          isAdmin ? organizationsApi.listMembers() : Promise.resolve(null),
         ]);
 
         if (!active) return;
@@ -104,6 +117,10 @@ export default function DashboardPage() {
 
         if (isAdmin && actRes.status === 'fulfilled' && actRes.value) {
           setTeamActivity(actRes.value.actividad || []);
+        }
+
+        if (isAdmin && memRes.status === 'fulfilled' && memRes.value) {
+          setOrgMembers(memRes.value.items || []);
         }
 
         const campList =
@@ -205,6 +222,69 @@ export default function DashboardPage() {
       );
     } finally {
       setTeamAiLoading(false);
+    }
+  };
+
+  const refreshTeamAdminData = async () => {
+    const [memRes, workRes] = await Promise.allSettled([
+      organizationsApi.listMembers(),
+      campaignsApi.getTeamWorkload(),
+    ]);
+    if (memRes.status === 'fulfilled' && memRes.value) {
+      setOrgMembers(memRes.value.items || []);
+    }
+    if (workRes.status === 'fulfilled' && workRes.value) {
+      setTeamWorkload(workRes.value.miembros || []);
+    }
+  };
+
+  const handleCreateMember = async (e) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setMemberBusy('create');
+    setMemberError('');
+    setMemberNotice('');
+    try {
+      await organizationsApi.createMember(memberForm);
+      setMemberForm({ nombre: '', correo: '', password: '', rol: 'analista' });
+      setMemberNotice('Miembro agregado correctamente a la organización.');
+      await refreshTeamAdminData();
+    } catch (err) {
+      setMemberError(err.message || 'No se pudo agregar al miembro.');
+    } finally {
+      setMemberBusy('');
+    }
+  };
+
+  const handleUpdateMember = async (targetUserId, payload) => {
+    if (!isAdmin) return;
+    setMemberBusy(targetUserId);
+    setMemberError('');
+    setMemberNotice('');
+    try {
+      await organizationsApi.updateMember(targetUserId, payload);
+      setMemberNotice('Permisos del miembro actualizados.');
+      await refreshTeamAdminData();
+    } catch (err) {
+      setMemberError(err.message || 'No se pudo actualizar el miembro.');
+    } finally {
+      setMemberBusy('');
+    }
+  };
+
+  const handleDeleteMember = async (targetUserId, memberName) => {
+    if (!isAdmin) return;
+    setMemberBusy(targetUserId);
+    setMemberError('');
+    setMemberNotice('');
+    try {
+      await organizationsApi.deleteMember(targetUserId);
+      setMemberNotice(`Se retiró la membresía de ${memberName}.`);
+      await refreshTeamAdminData();
+    } catch (err) {
+      setMemberError(err.message || 'No se pudo retirar al miembro.');
+    } finally {
+      setMemberBusy('');
     }
   };
 
@@ -672,6 +752,184 @@ export default function DashboardPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+
+            {/* Gestión de equipo y roles (Admin CRUD) */}
+            <div className="team-activity-block" style={{ marginTop: 20 }}>
+              <div className="team-activity-head">
+                <div>
+                  <div className="eyebrow">SOLO ADMINISTRADOR · MEMBRESÍAS</div>
+                  <h3 className="card-title" style={{ marginBottom: 2 }}>
+                    Gestión de equipo y roles
+                  </h3>
+                  <p className="hero-note">
+                    Agrega miembros, cambia su rol o activa/desactiva su acceso en {orgName}.
+                  </p>
+                </div>
+              </div>
+
+              {memberError && (
+                <div className="form-alert form-alert-error" role="alert" style={{ marginBottom: 12 }}>
+                  {memberError}
+                </div>
+              )}
+              {memberNotice && (
+                <div className="form-alert form-alert-success" role="status" style={{ marginBottom: 12 }}>
+                  {memberNotice}
+                </div>
+              )}
+
+              <form className="team-mgmt-form" onSubmit={handleCreateMember}>
+                <div>
+                  <label htmlFor="member-nombre" className="form-label">
+                    Nombre
+                  </label>
+                  <input
+                    id="member-nombre"
+                    type="text"
+                    className="form-input"
+                    required
+                    minLength={2}
+                    placeholder="Ej. Ana Pérez"
+                    value={memberForm.nombre}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, nombre: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="member-correo" className="form-label">
+                    Correo
+                  </label>
+                  <input
+                    id="member-correo"
+                    type="email"
+                    className="form-input"
+                    required
+                    placeholder="ana@empresa.com"
+                    value={memberForm.correo}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, correo: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="member-password" className="form-label">
+                    Contraseña inicial
+                  </label>
+                  <input
+                    id="member-password"
+                    type="password"
+                    className="form-input"
+                    required
+                    minLength={6}
+                    placeholder="Mínimo 6 caracteres"
+                    value={memberForm.password}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, password: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="member-rol" className="form-label">
+                    Rol
+                  </label>
+                  <select
+                    id="member-rol"
+                    className="form-input"
+                    value={memberForm.rol}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, rol: e.target.value }))}
+                  >
+                    <option value="administrador">Administrador</option>
+                    <option value="analista">Analista</option>
+                    <option value="cliente">Cliente</option>
+                    <option value="auditor">Auditor</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-pill"
+                  disabled={memberBusy === 'create'}
+                >
+                  {memberBusy === 'create' ? 'Agregando...' : 'Agregar miembro'}
+                </button>
+              </form>
+
+              {orgMembers.length === 0 ? (
+                <p className="card-text">No hay miembros registrados en esta organización.</p>
+              ) : (
+                <div className="audit-table-wrap" style={{ marginTop: 16 }}>
+                  <table className="audit-table">
+                    <thead>
+                      <tr>
+                        <th>Miembro</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orgMembers.map((m) => {
+                        const isSelf = m.usuario_id === user?.id;
+                        const isRowBusy = memberBusy === m.usuario_id;
+                        return (
+                          <tr key={m.usuario_id}>
+                            <td>
+                              <strong>{m.nombre}</strong>
+                              <div className="hero-note">{m.correo}</div>
+                            </td>
+                            <td>
+                              <select
+                                aria-label={`Rol de ${m.nombre}`}
+                                className="form-input team-mgmt-role-select"
+                                value={m.rol}
+                                disabled={isSelf || isRowBusy}
+                                onChange={(e) =>
+                                  handleUpdateMember(m.usuario_id, { rol: e.target.value })
+                                }
+                              >
+                                <option value="administrador">administrador</option>
+                                <option value="analista">analista</option>
+                                <option value="cliente">cliente</option>
+                                <option value="auditor">auditor</option>
+                              </select>
+                            </td>
+                            <td>
+                              <span
+                                className={
+                                  m.activo
+                                    ? 'status-pill status-pill-volt'
+                                    : 'status-pill status-pill-lilac'
+                                }
+                              >
+                                {m.activo ? 'Activo' : 'Inactivo'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="team-mgmt-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                                  disabled={isSelf || isRowBusy}
+                                  onClick={() =>
+                                    handleUpdateMember(m.usuario_id, { activo: !m.activo })
+                                  }
+                                >
+                                  {m.activo ? 'Desactivar' : 'Activar'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                                  disabled={isSelf || isRowBusy}
+                                  onClick={() => handleDeleteMember(m.usuario_id, m.nombre)}
+                                >
+                                  Quitar
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </section>
