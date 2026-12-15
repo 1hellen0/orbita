@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { QRCodeSVG } from 'qrcode.react';
+import QRCode from 'qrcode';
 import {
   Menu,
   X,
@@ -51,7 +51,29 @@ export default function LandingPage() {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const mobileQrUrl = getMobileQrUrl();
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(mobileQrUrl, {
+      width: 164,
+      margin: 1,
+      color: {
+        dark: '#06392C',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [mobileQrUrl]);
 
   return (
     <div className="landing-wrapper">
@@ -212,14 +234,14 @@ export default function LandingPage() {
                 </a>
               </div>
               <div className="mobile-qr-code" role="img" aria-label={`Código QR que enlaza a ${mobileQrUrl}`}>
-                <QRCodeSVG
-                  value={mobileQrUrl}
-                  size={164}
-                  bgColor="#FFFFFF"
-                  fgColor="#06392C"
-                  level="M"
-                  includeMargin
-                />
+                {qrDataUrl ? (
+                  <img
+                    src={qrDataUrl}
+                    alt={`Código QR para abrir ${mobileQrUrl}`}
+                    width={164}
+                    height={164}
+                  />
+                ) : null}
               </div>
             </div>
           </div>
