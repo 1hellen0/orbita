@@ -347,8 +347,44 @@ export default function GeoCompetitorsPage() {
     return observedItems;
   }, [observedItems, echoFilter]);
 
-  const latestAiConclusion = useMemo(() => {
-    if (intelResult) return intelResult;
+  const conclusionData = useMemo(() => {
+    const extractFromHallazgos = (hallazgos, introText = '') => {
+      const bullets = hallazgos
+        .map((h) => h?.interpretacion_ia || h?.resumen_observado || h?.titulo || '')
+        .map((s) => String(s).trim())
+        .filter(Boolean);
+      const sources = hallazgos
+        .filter((h) => h && (h.url_fuente || h.url))
+        .map((h) => ({
+          titulo: h.titulo || h.canal || 'Fuente observada',
+          canal: h.canal || '',
+          url_fuente: h.url_fuente || h.url,
+        }));
+      const textParts = [];
+      if (introText) textParts.push(introText);
+      if (bullets.length > 0) {
+        textParts.push(bullets.map((b) => `• ${b}`).join('\n'));
+      }
+      const text = textParts.join('\n\n').trim();
+      return text ? { text, bullets, sources } : null;
+    };
+
+    if (intelResult) {
+      if (typeof intelResult === 'string') {
+        return { text: intelResult, bullets: [], sources: [] };
+      }
+      const hallazgos = Array.isArray(intelResult.hallazgos) ? intelResult.hallazgos : [];
+      const intro =
+        intelResult.resumen ||
+        intelResult.interpretacion ||
+        (intelResult.busqueda?.consulta
+          ? `Síntesis competitiva para "${intelResult.busqueda.consulta}":`
+          : '');
+      const built = extractFromHallazgos(hallazgos, intro);
+      if (built) return built;
+      if (intro) return { text: intro, bullets: [], sources: [] };
+    }
+
     const withResp = observedItems.find((i) => i.responseText);
     if (withResp) {
       const mentionsSummary =
@@ -363,18 +399,47 @@ export default function GeoCompetitorsPage() {
         withResp.responseText.length > 360
           ? `${withResp.responseText.slice(0, 360)}…`
           : withResp.responseText;
-      return `Consulta "${withResp.consulta}"${mentionsSummary}${sourcesSummary}\n\n${snippet}`;
+      const mappedSources = withResp.sources
+        .map((src) => {
+          const url = typeof src === 'string' ? src : src.url_fuente || src.url;
+          if (!url) return null;
+          return {
+            titulo: typeof src === 'string' ? src : src.titulo || src.dominio || url,
+            canal: typeof src === 'string' ? '' : src.dominio || '',
+            url_fuente: url,
+          };
+        })
+        .filter(Boolean);
+      return {
+        text: `Consulta "${withResp.consulta}"${mentionsSummary}${sourcesSummary}\n\n${snippet}`,
+        bullets: [snippet],
+        sources: mappedSources,
+      };
     }
+
+    const execWithHallazgos = executions.find(
+      (ex) => Array.isArray(ex.resultado_json?.hallazgos) && ex.resultado_json.hallazgos.length > 0
+    );
+    if (execWithHallazgos) {
+      const built = extractFromHallazgos(
+        execWithHallazgos.resultado_json.hallazgos,
+        execWithHallazgos.resultado_json?.resumen || ''
+      );
+      if (built) return built;
+    }
+
     const execFallback = executions.find(
       (ex) => ex.resumen || ex.interpretacion || ex.resultado_json?.resumen
     );
-    return (
+    const fallbackText =
       execFallback?.resumen ||
       execFallback?.interpretacion ||
       execFallback?.resultado_json?.resumen ||
-      null
-    );
+      null;
+    return fallbackText ? { text: fallbackText, bullets: [], sources: [] } : null;
   }, [intelResult, observedItems, executions]);
+
+  const latestAiConclusion = conclusionData?.text || null;
 
   const handleFocusNewQuery = () => {
     setShowQueryDrawer(true);
@@ -608,9 +673,7 @@ export default function GeoCompetitorsPage() {
         consulta: intelPrompt.trim(),
       });
       const out = res?.resultado || res;
-      setIntelResult(
-        out?.resumen || (typeof out === 'string' ? out : JSON.stringify(out, null, 2))
-      );
+      setIntelResult(out || null);
       setNotice('Análisis de Inteligencia Competitiva (Agente 3) completado.');
     } catch (err) {
       setError(
@@ -1054,11 +1117,46 @@ export default function GeoCompetitorsPage() {
               <span className="geo-review-pill">Sujeta a revisión</span>
             </div>
 
-            {latestAiConclusion ? (
+            {conclusionData ? (
               <>
-                <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
-                  {latestAiConclusion}
-                </p>
+                {conclusionData.bullets.length > 0 ? (
+                  <ul className="dash-context-list" style={{ marginBottom: 12 }}>
+                    {conclusionData.bullets.map((b, idx) => (
+                      <li key={idx} className="login-roles-text" style={{ marginBottom: 4 }}>
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
+                    {conclusionData.text}
+                  </p>
+                )}
+
+                {conclusionData.sources.length > 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div className="card-step" style={{ marginBottom: 6, color: '#E6FF3A' }}>
+                      Fuentes de hallazgos ({conclusionData.sources.length})
+                    </div>
+                    <ul className="dash-context-list">
+                      {conclusionData.sources.map((src, idx) => (
+                        <li key={idx}>
+                          <strong>{src.titulo}</strong>
+                          {src.canal ? ` (${src.canal})` : ''}{' '}
+                          <a
+                            href={src.url_fuente}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="stitch-link-light"
+                            style={{ marginLeft: 4 }}
+                          >
+                            Abrir fuente →
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {canWrite ? (
                   <div className="geo-link-box">
