@@ -261,8 +261,8 @@ export default function ChartsPage() {
       .sort((a, b) => b.value - a.value);
   }, [filteredCampaigns, campaignDetails]);
 
-  // 4. Uso de Agentes IA y consumo
-  const agentItems = useMemo(() => {
+  // 4. Uso de Agentes IA y consumo (tokens de entrada y salida separados)
+  const agentStats = useMemo(() => {
     const scoped = selectedCampaignId
       ? executions.filter((ex) => {
           const p = ex.parametros_json || {};
@@ -271,9 +271,18 @@ export default function ChartsPage() {
       : executions;
 
     const map = new Map();
+    let totalIn = 0;
+    let totalOut = 0;
+
     scoped.forEach((ex) => {
       const name = ex.agente || 'agente';
-      const prev = map.get(name) || { count: 0, latencySum: 0, latencyCount: 0, tokens: 0 };
+      const prev = map.get(name) || {
+        count: 0,
+        latencySum: 0,
+        latencyCount: 0,
+        tokensIn: 0,
+        tokensOut: 0,
+      };
       prev.count += 1;
       if (typeof ex.latencia_ms === 'number') {
         prev.latencySum += ex.latencia_ms;
@@ -281,21 +290,32 @@ export default function ChartsPage() {
       }
       const tIn = Number(ex.tokens_entrada || 0);
       const tOut = Number(ex.tokens_salida || 0);
-      prev.tokens += tIn + tOut;
+      prev.tokensIn += tIn;
+      prev.tokensOut += tOut;
+      totalIn += tIn;
+      totalOut += tOut;
       map.set(name, prev);
     });
 
-    return Array.from(map.entries())
+    const items = Array.from(map.entries())
       .map(([label, stat]) => {
         const avgMs = stat.latencyCount > 0 ? Math.round(stat.latencySum / stat.latencyCount) : 0;
         return {
           label,
-          value: stat.count,
-          color: '#06392C',
-          meta: `Latencia prom: ${formatNumber(avgMs)} ms · Tokens totales: ${formatNumber(stat.tokens)}`,
+          count: stat.count,
+          avgMs,
+          tokensIn: stat.tokensIn,
+          tokensOut: stat.tokensOut,
         };
       })
-      .sort((a, b) => b.value - a.value);
+      .sort((a, b) => b.tokensIn + b.tokensOut - (a.tokensIn + a.tokensOut));
+
+    const maxTokens = Math.max(
+      ...items.map((i) => Math.max(i.tokensIn, i.tokensOut)),
+      1
+    );
+
+    return { items, totalIn, totalOut, maxTokens };
   }, [executions, selectedCampaignId]);
 
   // 5. Balance del Mapa de Ecos (GEO)
@@ -458,16 +478,73 @@ export default function ChartsPage() {
                 <p className="card-text">
                   El detalle de ejecuciones de IA está reservado para roles operativos y auditoría.
                 </p>
+              ) : agentStats.items.length === 0 ? (
+                <p className="card-text">
+                  {selectedCampaignId
+                    ? 'Sin ejecuciones de agentes IA vinculadas a esta campaña.'
+                    : 'Aún no hay ejecuciones de agentes IA registradas.'}
+                </p>
               ) : (
-                <SvgHorizontalBars
-                  items={agentItems}
-                  color="#06392C"
-                  emptyText={
-                    selectedCampaignId
-                      ? 'Sin ejecuciones de agentes IA vinculadas a esta campaña.'
-                      : 'Aún no hay ejecuciones de agentes IA registradas.'
-                  }
-                />
+                <>
+                  <div className="audience-pills" style={{ marginBottom: 12 }}>
+                    <span className="pill">
+                      Entrada total: {formatNumber(agentStats.totalIn)} tokens
+                    </span>
+                    <span className="pill pill-dato">
+                      Salida total: {formatNumber(agentStats.totalOut)} tokens
+                    </span>
+                  </div>
+                  <div className="charts-legend" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginBottom: 12 }}>
+                    <span className="charts-legend-item">
+                      <span className="charts-legend-dot" style={{ background: '#06392C' }} />
+                      Entrada
+                    </span>
+                    <span className="charts-legend-item">
+                      <span className="charts-legend-dot" style={{ background: '#CD9BFF' }} />
+                      Salida
+                    </span>
+                  </div>
+                  <div className="charts-grouped-list">
+                    {agentStats.items.map((ag) => {
+                      const inPct = ag.tokensIn > 0 ? Math.max(4, Math.round((ag.tokensIn / agentStats.maxTokens) * 100)) : 0;
+                      const outPct = ag.tokensOut > 0 ? Math.max(4, Math.round((ag.tokensOut / agentStats.maxTokens) * 100)) : 0;
+                      return (
+                        <div key={ag.label} className="charts-grouped-row">
+                          <div className="charts-bar-head">
+                            <strong className="charts-bar-label" title={ag.label}>
+                              {ag.label}
+                            </strong>
+                            <span className="mono-cell" style={{ fontSize: '0.76rem' }}>
+                              {ag.count} ejec. · {formatNumber(ag.avgMs)} ms prom.
+                            </span>
+                          </div>
+                          <div className="charts-grouped-bars">
+                            <div className="charts-bar-head">
+                              <span className="hero-note">Entrada</span>
+                              <span className="mono-cell" style={{ fontSize: '0.76rem' }}>
+                                {formatNumber(ag.tokensIn)}
+                              </span>
+                            </div>
+                            <svg viewBox="0 0 320 12" className="charts-bar-svg" preserveAspectRatio="none" aria-hidden="true">
+                              <rect x="0" y="1" width="320" height="10" rx="5" fill="#E5DEC9" />
+                              <rect x="0" y="1" width={(320 * inPct) / 100} height="10" rx="5" fill="#06392C" />
+                            </svg>
+                            <div className="charts-bar-head">
+                              <span className="hero-note">Salida</span>
+                              <span className="mono-cell" style={{ fontSize: '0.76rem' }}>
+                                {formatNumber(ag.tokensOut)}
+                              </span>
+                            </div>
+                            <svg viewBox="0 0 320 12" className="charts-bar-svg" preserveAspectRatio="none" aria-hidden="true">
+                              <rect x="0" y="1" width="320" height="10" rx="5" fill="#E5DEC9" />
+                              <rect x="0" y="1" width={(320 * outPct) / 100} height="10" rx="5" fill="#CD9BFF" />
+                            </svg>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </article>
 
