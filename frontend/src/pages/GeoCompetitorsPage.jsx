@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Plus,
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
-import { brandsApi, competitorsApi, geoApi, agentsApi } from '../services/api';
+import { brandsApi, competitorsApi, geoApi, agentsApi, campaignsApi } from '../services/api';
 
 function formatDate(dateStr) {
   if (!dateStr) return 'Sin fecha';
@@ -167,11 +167,13 @@ function EchoMapSvg({ echoMap, activeBrandName, selectedNodeId, onSelectNode }) 
 
 export default function GeoCompetitorsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const orgName = user?.organizacion_nombre || 'Mi organización';
 
   const queryInputRef = useRef(null);
   const echoSectionRef = useRef(null);
+  const analysisSectionRef = useRef(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -186,6 +188,11 @@ export default function GeoCompetitorsPage() {
   const [showQueryDrawer, setShowQueryDrawer] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
   const [echoFilter, setEchoFilter] = useState('todos'); // 'todos' | 'solido' | 'sin_eco'
+  const [campaigns, setCampaigns] = useState([]);
+  const [selectedLinkCampaignId, setSelectedLinkCampaignId] = useState('');
+  const [linking, setLinking] = useState(false);
+  const [linkSuccess, setLinkSuccess] = useState('');
+  const [linkError, setLinkError] = useState('');
 
   // Forms
   const [newBrand, setNewBrand] = useState('');
@@ -200,12 +207,13 @@ export default function GeoCompetitorsPage() {
     setLoading(true);
     setError('');
     try {
-      const [bRes, cRes, qRes, eRes, mapRes] = await Promise.allSettled([
+      const [bRes, cRes, qRes, eRes, mapRes, campRes] = await Promise.allSettled([
         brandsApi.list(),
         competitorsApi.list(),
         geoApi.listQueries(),
         geoApi.listExecutions(),
         geoApi.getEchoMap(),
+        campaignsApi.list(),
       ]);
 
       setBrands(
@@ -238,6 +246,16 @@ export default function GeoCompetitorsPage() {
       );
       if (mapRes.status === 'fulfilled' && mapRes.value) {
         setEchoMap(mapRes.value);
+      }
+      const campList =
+        campRes.status === 'fulfilled'
+          ? Array.isArray(campRes.value)
+            ? campRes.value
+            : campRes.value?.items || campRes.value?.campanas || []
+          : [];
+      setCampaigns(campList);
+      if (campList.length > 0) {
+        setSelectedLinkCampaignId((prev) => prev || campList[0].id);
       }
     } catch (err) {
       setError(err.message || 'No se pudo cargar el Observatorio GEO.');
@@ -299,9 +317,43 @@ export default function GeoCompetitorsPage() {
 
   const handleFocusNewQuery = () => {
     setShowQueryDrawer(true);
+    analysisSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => {
       queryInputRef.current?.focus();
-    }, 60);
+    }, 120);
+  };
+
+  const handleSaveGeoToCampaign = async (rawText) => {
+    if (!canWrite || !selectedLinkCampaignId || !rawText) return;
+    setLinking(true);
+    setLinkError('');
+    setLinkSuccess('');
+    try {
+      const clean = String(rawText).replace(/\s+/g, ' ').trim();
+      const titulo = `[GEO] ${clean}`.slice(0, 180);
+      await campaignsApi.createTask(selectedLinkCampaignId, { titulo });
+      const camp = campaigns.find((c) => c.id === selectedLinkCampaignId);
+      setLinkSuccess(
+        `Hallazgo guardado como tarea en "${camp?.nombre || 'la campaña'}".`
+      );
+    } catch (err) {
+      setLinkError(err.message || 'No se pudo guardar el hallazgo en la campaña.');
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const handleSendGeoToPilot = (rawText) => {
+    const clean = String(rawText || '').trim();
+    const targetUrl = selectedLinkCampaignId
+      ? `/campanas?campanaId=${encodeURIComponent(selectedLinkCampaignId)}`
+      : '/campanas';
+    navigate(targetUrl, {
+      state: {
+        campanaId: selectedLinkCampaignId || null,
+        geoContext: clean,
+      },
+    });
   };
 
   const handleScrollToEchoMap = () => {
@@ -564,7 +616,7 @@ export default function GeoCompetitorsPage() {
         </section>
 
         {/* Sección principal en 2 columnas (7 cols izq + 5 cols der) */}
-        <section className="geo-main-split">
+        <section ref={analysisSectionRef} className="geo-main-split">
           {/* Izquierda: Respuestas observadas en fuentes públicas */}
           <div className="geo-observed-col">
             <div className="eyebrow">EVIDENCIA OBSERVADA</div>
@@ -694,20 +746,92 @@ export default function GeoCompetitorsPage() {
             </div>
 
             {latestAiConclusion ? (
-              <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
-                {latestAiConclusion}
-              </p>
-            ) : (
-              <p className="login-roles-text">
-                Aún no hay una conclusión generada por los agentes GEO o de competencia. Ejecuta el
-                Agente 4 (Observador GEO), Agente 5 (Menciones) o Agente 3 (Inteligencia
-                Competitiva) para obtener una síntesis trazable.
-              </p>
-            )}
+              <>
+                <p className="login-roles-text" style={{ whiteSpace: 'pre-line' }}>
+                  {latestAiConclusion}
+                </p>
 
-            <Link to="/campanas" className="btn btn-volt btn-pill" style={{ width: '100%' }}>
-              Vincular a Campañas →
-            </Link>
+                {canWrite ? (
+                  <div className="geo-link-box">
+                    {campaigns.length > 0 && (
+                      <select
+                        aria-label="Campaña destino para vincular hallazgo GEO"
+                        className="form-input geo-link-select"
+                        value={selectedLinkCampaignId}
+                        onChange={(e) => {
+                          setSelectedLinkCampaignId(e.target.value);
+                          setLinkSuccess('');
+                          setLinkError('');
+                        }}
+                      >
+                        {campaigns.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <div className="geo-link-actions">
+                      {campaigns.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-volt btn-pill"
+                          disabled={linking || !selectedLinkCampaignId}
+                          onClick={() => handleSaveGeoToCampaign(latestAiConclusion)}
+                        >
+                          {linking ? 'Guardando...' : 'Guardar hallazgo en campaña'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-pill"
+                        onClick={() => handleSendGeoToPilot(latestAiConclusion)}
+                      >
+                        Llevar al Piloto Visual →
+                      </button>
+                    </div>
+
+                    {linkError && (
+                      <div className="form-alert form-alert-error" role="alert">
+                        {linkError}
+                      </div>
+                    )}
+                    {linkSuccess && (
+                      <div className="form-alert form-alert-success" role="status">
+                        <span>{linkSuccess} </span>
+                        <Link
+                          to={`/campanas?campanaId=${encodeURIComponent(selectedLinkCampaignId)}`}
+                          className="inline-link"
+                        >
+                          Ver campaña →
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <Link to="/campanas" className="btn btn-volt btn-pill" style={{ width: '100%' }}>
+                    Ver Campañas →
+                  </Link>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="login-roles-text">
+                  Aún no hay una conclusión generada por los agentes GEO o de competencia. Ejecuta el
+                  Agente 4 (Observador GEO), Agente 5 (Menciones) o Agente 3 (Inteligencia
+                  Competitiva) para obtener una síntesis trazable.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-volt btn-pill"
+                  style={{ width: '100%' }}
+                  onClick={handleFocusNewQuery}
+                >
+                  Ejecutar análisis GEO arriba ↑
+                </button>
+              </>
+            )}
           </aside>
         </section>
 
@@ -996,9 +1120,31 @@ export default function GeoCompetitorsPage() {
                   </div>
                   <h3 className="geo-question-title">“{item.consulta}”</h3>
                   <div className="stitch-quick-links">
-                    <Link to="/campanas" className="inline-link">
-                      Vincular a Campañas →
-                    </Link>
+                    {canWrite && campaigns.length > 0 ? (
+                      <button
+                        type="button"
+                        className="inline-link"
+                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                        disabled={linking}
+                        onClick={() => handleSaveGeoToCampaign(item.consulta)}
+                      >
+                        Guardar en campaña →
+                      </button>
+                    ) : null}
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        className="inline-link"
+                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                        onClick={() => handleSendGeoToPilot(item.consulta)}
+                      >
+                        Llevar al Piloto Visual →
+                      </button>
+                    ) : (
+                      <Link to="/campanas" className="inline-link">
+                        Ver Campañas →
+                      </Link>
+                    )}
                     <Link to="/chat" className="inline-link">
                       Trabajar en Chat →
                     </Link>
