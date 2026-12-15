@@ -63,7 +63,7 @@ export default function LoginPage() {
             <h1 className="contact-title">Inicia sesión en tu espacio de trabajo.</h1>
             <p className="contact-lead">
               Accede al panel de campañas, consulta el historial de decisiones con evidencia y
-              conversa con el chat de marketing respaldado por tus propios datos.
+              conversa con el Asistente Órbita respaldado por tus propios datos.
             </p>
 
             <div className="login-roles-card">

@@ -30,7 +30,7 @@ export default function AppLayout({ children }) {
     { to: '/campanas', label: 'Campañas', icon: Megaphone },
     { to: '/historial', label: 'Historial', icon: History },
     { to: '/geo', label: 'GEO y Competencia', icon: Radar },
-    { to: '/chat', label: 'Chat de marketing', icon: MessageSquare },
+    { to: '/chat', label: 'Asistente Órbita', icon: MessageSquare },
     { to: '/graficos', label: 'Gráficos', icon: BarChart3 },
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría', icon: ClipboardCheck }] : []),
   ];
