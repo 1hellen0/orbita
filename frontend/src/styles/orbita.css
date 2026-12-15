@@ -4380,3 +4380,30 @@ img {
   flex: 1;
   min-width: 140px;
 }
+
+.pill-removable {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(21, 21, 25, 0.12);
+  color: var(--tinta-oscura);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pill-remove-btn:hover {
+  background: var(--verde-esmeralda);
+  color: var(--papel-calido);
+}
