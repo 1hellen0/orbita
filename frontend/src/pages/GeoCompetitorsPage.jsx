@@ -203,6 +203,7 @@ export default function GeoCompetitorsPage() {
   const [intelPrompt, setIntelPrompt] = useState('');
   const [intelResult, setIntelResult] = useState(null);
   const [busyAction, setBusyAction] = useState('');
+  const [queryAgentLoading, setQueryAgentLoading] = useState(null); // { queryId, agent: 'observer' | 'mentions' } | null
   const [editingQueryId, setEditingQueryId] = useState(null);
   const [editQueryText, setEditQueryText] = useState('');
 
@@ -275,24 +276,27 @@ export default function GeoCompetitorsPage() {
   const observedItems = useMemo(() => {
     const brandNames = brands.map((b) => (b.nombre || '').toLowerCase()).filter(Boolean);
 
+    // Flatten all responses from executions (supporting both ex.respuestas and root-level items)
+    const allResponses = [];
+    executions.forEach((ex) => {
+      if (Array.isArray(ex.respuestas)) {
+        ex.respuestas.forEach((r) => allResponses.push({ ...r, _exec: ex }));
+      }
+      if (ex.consulta_id && ex.respuesta_cruda) {
+        allResponses.push({ ...ex, _exec: ex });
+      }
+    });
+    allResponses.sort((a, b) => new Date(b.creada_en || 0) - new Date(a.creada_en || 0));
+
     return queries.map((q) => {
-      let matchedResp = null;
+      const matchedResp = allResponses.find((r) => r.consulta_id === q.id) || null;
       const relatedExec =
+        matchedResp?._exec ||
         executions.find((ex) => {
-          const respMatch = Array.isArray(ex.respuestas)
-            ? ex.respuestas.find((r) => r.consulta_id === q.id)
-            : null;
-          if (respMatch) {
-            matchedResp = respMatch;
-            return true;
-          }
           const p = ex.parametros_json || {};
           return p.consultaId === q.id || p.consulta_id === q.id || ex.consulta_id === q.id;
-        }) || null;
-
-      if (!matchedResp && Array.isArray(relatedExec?.respuestas) && relatedExec.respuestas.length > 0) {
-        matchedResp = relatedExec.respuestas[0];
-      }
+        }) ||
+        null;
 
       const responseText =
         matchedResp?.respuesta_cruda || relatedExec?.respuesta_texto || relatedExec?.respuesta || '';
@@ -557,7 +561,7 @@ export default function GeoCompetitorsPage() {
 
   const handleRunGeoObserver = async (consultaId) => {
     if (!canWrite) return;
-    setBusyAction(`geo-${consultaId}`);
+    setQueryAgentLoading({ queryId: consultaId, agent: 'observer' });
     setError('');
     setNotice('');
     try {
@@ -567,13 +571,13 @@ export default function GeoCompetitorsPage() {
     } catch (err) {
       setError(err.message || 'Error al ejecutar Observador GEO (Agente 4).');
     } finally {
-      setBusyAction('');
+      setQueryAgentLoading(null);
     }
   };
 
-  const handleRunMentionsEvidence = async (respuestaId) => {
+  const handleRunMentionsEvidence = async (queryId, respuestaId) => {
     if (!canWrite || !respuestaId) return;
-    setBusyAction(`mentions-${respuestaId}`);
+    setQueryAgentLoading({ queryId, agent: 'mentions' });
     setError('');
     setNotice('');
     try {
@@ -583,7 +587,7 @@ export default function GeoCompetitorsPage() {
     } catch (err) {
       setError(err.message || 'Error al ejecutar Menciones y Evidencia (Agente 5).');
     } finally {
-      setBusyAction('');
+      setQueryAgentLoading(null);
     }
   };
 
@@ -881,24 +885,40 @@ export default function GeoCompetitorsPage() {
                             type="button"
                             className="btn btn-primary btn-pill"
                             style={{ padding: '5px 12px', fontSize: '0.76rem' }}
-                            disabled={busyAction === `geo-${item.id}`}
+                            disabled={
+                              queryAgentLoading?.queryId === item.id &&
+                              queryAgentLoading?.agent === 'observer'
+                            }
                             onClick={() => handleRunGeoObserver(item.id)}
                           >
                             <Play size={12} />
-                            {busyAction === `geo-${item.id}` ? 'Observando...' : 'Agente 4'}
+                            {queryAgentLoading?.queryId === item.id &&
+                            queryAgentLoading?.agent === 'observer'
+                              ? 'Analizando...'
+                              : 'Agente 4'}
                           </button>
-                          {item.responseId && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-pill"
-                              style={{ padding: '5px 12px', fontSize: '0.76rem' }}
-                              disabled={busyAction === `mentions-${item.responseId}`}
-                              onClick={() => handleRunMentionsEvidence(item.responseId)}
-                            >
-                              <Layers size={12} />
-                              {busyAction === `mentions-${item.responseId}` ? '...' : 'Agente 5'}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-pill"
+                            style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                            title={
+                              item.responseId
+                                ? 'Extraer menciones y fuentes con Agente 5'
+                                : 'Ejecuta primero el Agente 4'
+                            }
+                            disabled={
+                              !item.responseId ||
+                              (queryAgentLoading?.queryId === item.id &&
+                                queryAgentLoading?.agent === 'mentions')
+                            }
+                            onClick={() => handleRunMentionsEvidence(item.id, item.responseId)}
+                          >
+                            <Layers size={12} />
+                            {queryAgentLoading?.queryId === item.id &&
+                            queryAgentLoading?.agent === 'mentions'
+                              ? 'Analizando...'
+                              : 'Agente 5'}
+                          </button>
                           <button
                             type="button"
                             className="btn btn-secondary btn-pill"
