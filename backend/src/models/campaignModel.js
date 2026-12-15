@@ -114,12 +114,28 @@ async function updateCampaign({ organizacionId, id, fields }) {
       fields.nombre !== undefined ? fields.nombre.trim() : null,
       fields.descripcion !== undefined ? fields.descripcion : null,
       fields.objetivo !== undefined ? fields.objetivo : null,
-      fields.publico_objetivo !== undefined ? fields.publico_objetivo : null,
+      fields.audiencia !== undefined
+        ? fields.audiencia
+        : fields.publico_objetivo !== undefined
+          ? fields.publico_objetivo
+          : null,
       fields.estado !== undefined ? fields.estado : null,
       fields.marca_id !== undefined ? fields.marca_id : null,
-      fields.fecha_lanzamiento_aproximada !== undefined ? fields.fecha_lanzamiento_aproximada : null,
-      fields.fecha_lanzamiento_real !== undefined ? fields.fecha_lanzamiento_real : null,
-      fields.presupuesto !== undefined ? fields.presupuesto : null,
+      fields.fecha_inicio !== undefined
+        ? fields.fecha_inicio || null
+        : fields.fecha_lanzamiento_aproximada !== undefined
+          ? fields.fecha_lanzamiento_aproximada
+          : null,
+      fields.fecha_fin !== undefined
+        ? fields.fecha_fin || null
+        : fields.fecha_lanzamiento_real !== undefined
+          ? fields.fecha_lanzamiento_real
+          : null,
+      fields.presupuesto_usd !== undefined
+        ? fields.presupuesto_usd
+        : fields.presupuesto !== undefined
+          ? fields.presupuesto
+          : null,
       fields.moneda !== undefined ? fields.moneda : null,
     ]
   );
@@ -606,6 +622,132 @@ async function getTeamActivityData({ organizacionId, campanaId = null, limit = 4
   };
 }
 
+async function deleteCampaignTransaction({ organizacionId, actorUserId, id }) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM informes WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`DELETE FROM analisis_campana WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`DELETE FROM alertas WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`DELETE FROM metricas_campana WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`DELETE FROM metas_campana WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`DELETE FROM tareas_campana WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    await client.query(`DELETE FROM canales_campana WHERE organizacion_id = $1 AND campana_id = $2`, [
+      organizacionId,
+      id,
+    ]);
+    const delRes = await client.query(
+      `DELETE FROM campanas WHERE organizacion_id = $1 AND id = $2 RETURNING id, nombre`,
+      [organizacionId, id]
+    );
+    if (!delRes.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query(
+      `INSERT INTO eventos_auditoria (organizacion_id, usuario_id, accion, entidad, entidad_id, resultado)
+       VALUES ($1, $2, 'campana_eliminada', 'campanas', $3, 'ok')`,
+      [organizacionId, actorUserId, id]
+    );
+    await client.query('COMMIT');
+    return delRes.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function deleteTask({ organizacionId, campanaId, taskId }) {
+  const res = await db.query(
+    `DELETE FROM tareas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2 AND id = $3
+     RETURNING id`,
+    [organizacionId, campanaId, taskId]
+  );
+  return res.rows[0] || null;
+}
+
+async function updateGoal({ organizacionId, campanaId, goalId, fields }) {
+  const res = await db.query(
+    `UPDATE metas_campana
+     SET nombre_metrica = COALESCE($4, nombre_metrica),
+         valor_objetivo = COALESCE($5, valor_objetivo),
+         umbral_desviacion_pct = COALESCE($6, umbral_desviacion_pct),
+         unidad = COALESCE($7, unidad)
+     WHERE organizacion_id = $1 AND campana_id = $2 AND id = $3
+     RETURNING id, organizacion_id, campana_id, nombre_metrica, valor_objetivo,
+               umbral_desviacion_pct, unidad, periodo_inicio, periodo_fin, creada_en`,
+    [
+      organizacionId,
+      campanaId,
+      goalId,
+      fields.nombre_metrica !== undefined ? fields.nombre_metrica.trim() : null,
+      fields.valor_objetivo !== undefined ? fields.valor_objetivo : null,
+      fields.umbral_desviacion_pct !== undefined ? fields.umbral_desviacion_pct : null,
+      fields.unidad !== undefined ? fields.unidad : null,
+    ]
+  );
+  const goal = res.rows[0] || null;
+  if (!goal) return null;
+
+  if (
+    fields.valor_actual !== undefined &&
+    fields.valor_actual !== null &&
+    fields.valor_actual !== '' &&
+    Number.isFinite(Number(fields.valor_actual))
+  ) {
+    await createMetric({
+      organizacionId,
+      campanaId,
+      nombreMetrica: goal.nombre_metrica,
+      valor: Number(fields.valor_actual),
+    });
+    return { ...goal, valor_actual: Number(fields.valor_actual) };
+  }
+
+  return goal;
+}
+
+async function deleteGoal({ organizacionId, campanaId, goalId }) {
+  const res = await db.query(
+    `DELETE FROM metas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2 AND id = $3
+     RETURNING id`,
+    [organizacionId, campanaId, goalId]
+  );
+  return res.rows[0] || null;
+}
+
+async function deleteMetric({ organizacionId, campanaId, metricId }) {
+  const res = await db.query(
+    `DELETE FROM metricas_campana
+     WHERE organizacion_id = $1 AND campana_id = $2 AND id = $3
+     RETURNING id`,
+    [organizacionId, campanaId, metricId]
+  );
+  return res.rows[0] || null;
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
@@ -613,14 +755,19 @@ module.exports = {
   addCampaignChannel,
   createCampaign,
   updateCampaign,
+  deleteCampaignTransaction,
   listTasks,
   createTask,
   updateTask,
+  deleteTask,
   listGoals,
   createGoal,
+  updateGoal,
+  deleteGoal,
   findGoalByMetricName,
   listMetrics,
   createMetric,
+  deleteMetric,
   createAlertIdempotent,
   listAlertsByCampaign,
   updateAlertStatus,

@@ -234,6 +234,25 @@ export default function CampaignsPage() {
   const [campTeamActivity, setCampTeamActivity] = useState([]);
   const [campActivityLoading, setCampActivityLoading] = useState(false);
 
+  // Edit / Delete CRUD states
+  const [editingCampaign, setEditingCampaign] = useState(false);
+  const [editCampForm, setEditCampForm] = useState({
+    nombre: '',
+    objetivo: '',
+    audiencia: '',
+    presupuesto_usd: '',
+    fecha_inicio: '',
+    fecha_fin: '',
+  });
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editTaskTitle, setEditTaskTitle] = useState('');
+  const [editingGoalId, setEditingGoalId] = useState(null);
+  const [editGoalForm, setEditGoalForm] = useState({
+    nombre_metrica: '',
+    valor_objetivo: '',
+    valor_actual: '',
+  });
+
   // Visual Campaign Pilot Builder state. Se restaura de forma síncrona desde la clave fija
   // `orbita_pilot_builder_state_v1` (ligada al id del usuario), se guarda en cada cambio
   // y solo se borra con "Limpiar borrador".
@@ -622,6 +641,154 @@ export default function CampaignsPage() {
       setNotice(`Estado actualizado a "${nextState}".`);
     } catch (err) {
       setError(err.message || 'No se pudo actualizar el estado.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleOpenEditCampaign = () => {
+    if (!selectedCampaign) return;
+    setEditingCampaign((prev) => !prev);
+    setEditCampForm({
+      nombre: selectedCampaign.nombre || '',
+      objetivo: selectedCampaign.objetivo || '',
+      audiencia: selectedCampaign.publico_objetivo || '',
+      presupuesto_usd:
+        selectedCampaign.presupuesto != null ? String(selectedCampaign.presupuesto) : '',
+      fecha_inicio: selectedCampaign.fecha_lanzamiento_aproximada
+        ? String(selectedCampaign.fecha_lanzamiento_aproximada).slice(0, 10)
+        : '',
+      fecha_fin: selectedCampaign.fecha_lanzamiento_real
+        ? String(selectedCampaign.fecha_lanzamiento_real).slice(0, 10)
+        : '',
+    });
+  };
+
+  const handleSaveCampaignEdit = async (e) => {
+    e.preventDefault();
+    if (!canWrite || !selectedCampaign || editCampForm.nombre.trim().length < 2) return;
+    setBusy('edit-camp');
+    setError('');
+    setNotice('');
+    try {
+      const updated = await campaignsApi.update(selectedCampaign.id, {
+        nombre: editCampForm.nombre.trim(),
+        objetivo: editCampForm.objetivo.trim() || null,
+        audiencia: editCampForm.audiencia.trim() || null,
+        presupuesto_usd: editCampForm.presupuesto_usd ? Number(editCampForm.presupuesto_usd) : null,
+        fecha_inicio: editCampForm.fecha_inicio || null,
+        fecha_fin: editCampForm.fecha_fin || null,
+      });
+      setCampaigns((prev) =>
+        prev.map((c) => (c.id === selectedCampaign.id ? { ...c, ...updated } : c))
+      );
+      setEditingCampaign(false);
+      setNotice('Campaña actualizada correctamente.');
+    } catch (err) {
+      setError(err.message || 'No se pudo actualizar la campaña.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleDeleteCampaign = async () => {
+    if (!canWrite || !selectedCampaign) return;
+    if (!window.confirm(`¿Eliminar la campaña "${selectedCampaign.nombre}" y todos sus registros?`)) {
+      return;
+    }
+    setBusy('delete-camp');
+    setError('');
+    setNotice('');
+    try {
+      await campaignsApi.deleteCampaign(selectedCampaign.id);
+      setCampaigns((prev) => prev.filter((c) => c.id !== selectedCampaign.id));
+      setSelectedId(null);
+      setEditingCampaign(false);
+      setNotice('Campaña eliminada correctamente.');
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la campaña.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleSaveTaskEdit = async (taskId) => {
+    if (!canWrite || !selectedCampaign || editTaskTitle.trim().length < 2) return;
+    setBusy(`edit-task-${taskId}`);
+    setError('');
+    try {
+      await campaignsApi.updateTask(selectedCampaign.id, taskId, {
+        titulo: editTaskTitle.trim(),
+      });
+      setEditingTaskId(null);
+      setEditTaskTitle('');
+      await loadDetail(selectedCampaign.id);
+    } catch (err) {
+      setError(err.message || 'No se pudo editar la tarea.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    if (!canWrite || !selectedCampaign || !window.confirm('¿Eliminar esta tarea?')) return;
+    setBusy(`del-task-${taskId}`);
+    setError('');
+    try {
+      await campaignsApi.deleteTask(selectedCampaign.id, taskId);
+      await loadDetail(selectedCampaign.id);
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la tarea.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleSaveGoalEdit = async (goalId) => {
+    if (!canWrite || !selectedCampaign) return;
+    setBusy(`edit-goal-${goalId}`);
+    setError('');
+    try {
+      await campaignsApi.updateGoal(selectedCampaign.id, goalId, {
+        nombre_metrica: editGoalForm.nombre_metrica.trim(),
+        valor_objetivo: Number(editGoalForm.valor_objetivo),
+        ...(editGoalForm.valor_actual !== ''
+          ? { valor_actual: Number(editGoalForm.valor_actual) }
+          : {}),
+      });
+      setEditingGoalId(null);
+      await loadDetail(selectedCampaign.id);
+      setNotice('Meta KPI actualizada.');
+    } catch (err) {
+      setError(err.message || 'No se pudo actualizar la meta.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleDeleteGoal = async (goalId) => {
+    if (!canWrite || !selectedCampaign || !window.confirm('¿Eliminar esta meta KPI?')) return;
+    setBusy(`del-goal-${goalId}`);
+    setError('');
+    try {
+      await campaignsApi.deleteGoal(selectedCampaign.id, goalId);
+      await loadDetail(selectedCampaign.id);
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la meta.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleDeleteMetric = async (metricId) => {
+    if (!canWrite || !selectedCampaign || !window.confirm('¿Eliminar este registro de métrica?')) return;
+    setBusy(`del-metric-${metricId}`);
+    setError('');
+    try {
+      await campaignsApi.deleteMetric(selectedCampaign.id, metricId);
+      await loadDetail(selectedCampaign.id);
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la métrica.');
     } finally {
       setBusy('');
     }
@@ -2128,31 +2295,133 @@ export default function CampaignsPage() {
               </div>
               <div className="dash-header-actions">
                 {canWrite && (
-                  <select
-                    aria-label="Cambiar estado de campaña"
-                    className="form-input"
-                    style={{ width: 'auto' }}
-                    value={selectedCampaign.estado}
-                    disabled={busy === 'update-state'}
-                    onChange={(e) => handleUpdateState(e.target.value)}
-                  >
-                    {STATES.map((st) => (
-                      <option key={st} value={st}>
-                        Estado: {st}
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <select
+                      aria-label="Cambiar estado de campaña"
+                      className="form-input"
+                      style={{ width: 'auto' }}
+                      value={selectedCampaign.estado}
+                      disabled={busy === 'update-state'}
+                      onChange={(e) => handleUpdateState(e.target.value)}
+                    >
+                      {STATES.map((st) => (
+                        <option key={st} value={st}>
+                          Estado: {st}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-pill"
+                      style={{ padding: '7px 14px', fontSize: '0.82rem' }}
+                      onClick={handleOpenEditCampaign}
+                    >
+                      {editingCampaign ? 'Cerrar edición' : 'Editar'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-pill"
+                      style={{ padding: '7px 14px', fontSize: '0.82rem' }}
+                      disabled={busy === 'delete-camp'}
+                      onClick={handleDeleteCampaign}
+                    >
+                      {busy === 'delete-camp' ? 'Eliminando...' : 'Eliminar'}
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
                   className="qr-modal-close"
                   aria-label="Cerrar panel de detalle"
-                  onClick={() => setSelectedId(null)}
+                  onClick={() => {
+                    setSelectedId(null);
+                    setEditingCampaign(false);
+                  }}
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
+
+            {canWrite && editingCampaign && (
+              <form className="card" style={{ marginTop: 16, background: '#EFE9DC' }} onSubmit={handleSaveCampaignEdit}>
+                <div className="card-step">Editar campaña</div>
+                <div className="grid-2" style={{ gap: 12 }}>
+                  <div>
+                    <label className="form-label">Nombre</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      required
+                      minLength={2}
+                      value={editCampForm.nombre}
+                      onChange={(e) => setEditCampForm((p) => ({ ...p, nombre: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Presupuesto (USD)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={editCampForm.presupuesto_usd}
+                      onChange={(e) =>
+                        setEditCampForm((p) => ({ ...p, presupuesto_usd: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Objetivo</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={editCampForm.objetivo}
+                      onChange={(e) => setEditCampForm((p) => ({ ...p, objetivo: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Audiencia</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={editCampForm.audiencia}
+                      onChange={(e) => setEditCampForm((p) => ({ ...p, audiencia: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Fecha inicio</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={editCampForm.fecha_inicio}
+                      onChange={(e) =>
+                        setEditCampForm((p) => ({ ...p, fecha_inicio: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Fecha fin</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={editCampForm.fecha_fin}
+                      onChange={(e) => setEditCampForm((p) => ({ ...p, fecha_fin: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="dash-section-links" style={{ marginTop: 12 }}>
+                  <button type="submit" className="btn btn-primary btn-pill" disabled={busy === 'edit-camp'}>
+                    {busy === 'edit-camp' ? 'Guardando...' : 'Guardar cambios'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-pill"
+                    onClick={() => setEditingCampaign(false)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
 
             {loadingDetail ? (
               <p className="hero-note" style={{ marginTop: 14 }}>
@@ -2219,8 +2488,75 @@ export default function CampaignsPage() {
                 {/* Tareas */}
                 <div className="camp-block">
                   <div className="eyebrow">
-                    <ListTodo size={14} /> Agregar tarea a {selectedCampaign.nombre}
+                    <ListTodo size={14} /> Tareas de {selectedCampaign.nombre} (
+                    {(tasksByCamp[selectedCampaign.id] || []).length})
                   </div>
+                  {(tasksByCamp[selectedCampaign.id] || []).length > 0 && (
+                    <ul className="dash-context-list" style={{ marginBottom: 12 }}>
+                      {(tasksByCamp[selectedCampaign.id] || []).map((t) => (
+                        <li key={t.id}>
+                          <div className="crud-list-row">
+                            <span
+                              style={{
+                                textDecoration: t.completada ? 'line-through' : 'none',
+                              }}
+                            >
+                              {t.titulo}
+                            </span>
+                            {canWrite && (
+                              <div className="crud-row-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                                  onClick={() => {
+                                    setEditingTaskId(t.id);
+                                    setEditTaskTitle(t.titulo || '');
+                                  }}
+                                >
+                                  Editar
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                                  disabled={busy === `del-task-${t.id}`}
+                                  onClick={() => handleDeleteTask(t.id)}
+                                >
+                                  Eliminar
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {canWrite && editingTaskId === t.id && (
+                            <div className="crud-inline-edit">
+                              <input
+                                type="text"
+                                className="form-input"
+                                value={editTaskTitle}
+                                onChange={(e) => setEditTaskTitle(e.target.value)}
+                              />
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={busy === `edit-task-${t.id}`}
+                                onClick={() => handleSaveTaskEdit(t.id)}
+                              >
+                                Guardar
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => setEditingTaskId(null)}
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {canWrite && (
                     <form className="geo-inline-form" onSubmit={handleAddTask}>
                       <input
@@ -2255,8 +2591,95 @@ export default function CampaignsPage() {
                         <ul className="dash-context-list">
                           {goals.map((g) => (
                             <li key={g.id}>
-                              <strong>{g.nombre_metrica}</strong>
-                              <span className="hero-note">Objetivo: {g.valor_objetivo}</span>
+                              <div className="crud-list-row">
+                                <div>
+                                  <strong>{g.nombre_metrica}</strong>
+                                  <span className="hero-note"> · Objetivo: {g.valor_objetivo}</span>
+                                </div>
+                                {canWrite && (
+                                  <div className="crud-row-actions">
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary"
+                                      style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                                      onClick={() => {
+                                        setEditingGoalId(g.id);
+                                        setEditGoalForm({
+                                          nombre_metrica: g.nombre_metrica || '',
+                                          valor_objetivo: String(g.valor_objetivo ?? ''),
+                                          valor_actual: '',
+                                        });
+                                      }}
+                                    >
+                                      Editar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary"
+                                      style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                                      disabled={busy === `del-goal-${g.id}`}
+                                      onClick={() => handleDeleteGoal(g.id)}
+                                    >
+                                      Eliminar
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                              {canWrite && editingGoalId === g.id && (
+                                <div className="crud-inline-edit">
+                                  <input
+                                    type="text"
+                                    className="form-input"
+                                    placeholder="Métrica"
+                                    value={editGoalForm.nombre_metrica}
+                                    onChange={(e) =>
+                                      setEditGoalForm((p) => ({
+                                        ...p,
+                                        nombre_metrica: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <input
+                                    type="number"
+                                    className="form-input"
+                                    placeholder="Objetivo"
+                                    value={editGoalForm.valor_objetivo}
+                                    onChange={(e) =>
+                                      setEditGoalForm((p) => ({
+                                        ...p,
+                                        valor_objetivo: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <input
+                                    type="number"
+                                    className="form-input"
+                                    placeholder="Valor actual"
+                                    value={editGoalForm.valor_actual}
+                                    onChange={(e) =>
+                                      setEditGoalForm((p) => ({
+                                        ...p,
+                                        valor_actual: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    disabled={busy === `edit-goal-${g.id}`}
+                                    onClick={() => handleSaveGoalEdit(g.id)}
+                                  >
+                                    Guardar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setEditingGoalId(null)}
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              )}
                             </li>
                           ))}
                         </ul>
@@ -2296,11 +2719,24 @@ export default function CampaignsPage() {
                       ) : (
                         <ul className="dash-context-list">
                           {metrics.map((m) => (
-                            <li key={m.id}>
-                              <strong>
-                                {m.nombre_metrica}: {m.valor}
-                              </strong>
-                              <span className="hero-note">Fuente: {m.fuente || 'manual'}</span>
+                            <li key={m.id} className="crud-list-row">
+                              <div>
+                                <strong>
+                                  {m.nombre_metrica}: {m.valor}
+                                </strong>
+                                <span className="hero-note"> · Fuente: {m.fuente || 'manual'}</span>
+                              </div>
+                              {canWrite && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                                  disabled={busy === `del-metric-${m.id}`}
+                                  onClick={() => handleDeleteMetric(m.id)}
+                                >
+                                  Eliminar
+                                </button>
+                              )}
                             </li>
                           ))}
                         </ul>

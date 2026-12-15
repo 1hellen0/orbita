@@ -1,0 +1,196 @@
+process.env.NODE_ENV = 'test';
+
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const app = require('../src/app');
+const { env } = require('../src/config/env');
+
+const mockClient = {
+  query: jest.fn(),
+  release: jest.fn(),
+};
+
+jest.mock('../src/config/db', () => ({
+  query: jest.fn(),
+  getClient: jest.fn(async () => mockClient),
+}));
+
+const db = require('../src/config/db');
+
+describe('CRUD completitud: Editar y Eliminar en Campañas, Tareas, Metas, Métricas, GEO e Informes', () => {
+  const orgId = '10000000-0000-4000-8000-000000000001';
+  const analystId = '20000000-0000-4000-8000-000000000002';
+  const clientId = '20000000-0000-4000-8000-000000000003';
+  const auditorId = '20000000-0000-4000-8000-000000000004';
+  const campId = '30000000-0000-4000-8000-000000000010';
+  const taskId = '40000000-0000-4000-8000-000000000010';
+  const goalId = '50000000-0000-4000-8000-000000000010';
+  const metricId = '60000000-0000-4000-8000-000000000010';
+  const queryId = '70000000-0000-4000-8000-000000000010';
+  const reportId = '80000000-0000-4000-8000-000000000010';
+
+  function signFor(sub, rol) {
+    return jwt.sign({ sub, correo: `${rol}@orbita.ex`, organizacion_id: orgId, rol }, env.jwtSecret, {
+      expiresIn: '1h',
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('analista edita y elimina campañas, tareas, metas, métricas, consultas GEO e informes', async () => {
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        return { rows: [{ id: 'm2', organizacion_id: orgId, usuario_id: analystId, rol: 'analista', activo: true }] };
+      }
+      if (sql.includes('UPDATE campanas')) {
+        return {
+          rows: [
+            {
+              id: campId,
+              nombre: 'Campaña Editada',
+              objetivo: 'Nuevo objetivo',
+              publico_objetivo: 'Pymes CR',
+              presupuesto: '2500.00',
+              estado: 'activa',
+            },
+          ],
+        };
+      }
+      if (sql.includes('UPDATE tareas_campana')) {
+        return { rows: [{ id: taskId, titulo: 'Tarea Editada', completada: true }] };
+      }
+      if (sql.includes('DELETE FROM tareas_campana')) {
+        return { rows: [{ id: taskId }] };
+      }
+      if (sql.includes('UPDATE metas_campana')) {
+        return { rows: [{ id: goalId, nombre_metrica: 'Leads', valor_objetivo: 120 }] };
+      }
+      if (sql.includes('INSERT INTO metricas_campana')) {
+        return { rows: [{ id: metricId, nombre_metrica: 'Leads', valor: 45 }] };
+      }
+      if (sql.includes('DELETE FROM metas_campana')) {
+        return { rows: [{ id: goalId }] };
+      }
+      if (sql.includes('DELETE FROM metricas_campana')) {
+        return { rows: [{ id: metricId }] };
+      }
+      if (sql.includes('DELETE FROM consultas_geo')) {
+        return { rows: [{ id: queryId }] };
+      }
+      if (sql.includes('DELETE FROM informes')) {
+        return { rows: [{ id: reportId }] };
+      }
+      return { rows: [] };
+    });
+
+    mockClient.query.mockImplementation(async (sql) => {
+      if (sql.includes('DELETE FROM campanas')) {
+        return { rows: [{ id: campId, nombre: 'Campaña Editada' }] };
+      }
+      return { rows: [] };
+    });
+
+    const token = signFor(analystId, 'analista');
+
+    const rCampPatch = await request(app)
+      .patch(`/api/campaigns/${campId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        nombre: 'Campaña Editada',
+        objetivo: 'Nuevo objetivo',
+        audiencia: 'Pymes CR',
+        presupuesto_usd: 2500,
+        fecha_inicio: '2026-12-01',
+        fecha_fin: '2026-12-31',
+        estado: 'activa',
+      });
+    expect(rCampPatch.status).toBe(200);
+    expect(rCampPatch.body.nombre).toBe('Campaña Editada');
+
+    const rTaskPatch = await request(app)
+      .patch(`/api/campaigns/${campId}/tasks/${taskId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ titulo: 'Tarea Editada', completada: true });
+    expect(rTaskPatch.status).toBe(200);
+    expect(rTaskPatch.body.titulo).toBe('Tarea Editada');
+
+    const rTaskDel = await request(app)
+      .delete(`/api/campaigns/${campId}/tasks/${taskId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(rTaskDel.status).toBe(200);
+    expect(rTaskDel.body.deleted).toBe(true);
+
+    const rGoalPatch = await request(app)
+      .patch(`/api/campaigns/${campId}/goals/${goalId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nombre_metrica: 'Leads', valor_objetivo: 120, valor_actual: 45 });
+    expect(rGoalPatch.status).toBe(200);
+    expect(rGoalPatch.body.valor_actual).toBe(45);
+
+    const rGoalDel = await request(app)
+      .delete(`/api/campaigns/${campId}/goals/${goalId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(rGoalDel.status).toBe(200);
+
+    const rMetricDel = await request(app)
+      .delete(`/api/campaigns/${campId}/metrics/${metricId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(rMetricDel.status).toBe(200);
+
+    const rGeoDel = await request(app)
+      .delete(`/api/geo/queries/${queryId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(rGeoDel.status).toBe(200);
+
+    const rRepDel = await request(app)
+      .delete(`/api/reports/${reportId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(rRepDel.status).toBe(200);
+
+    const rCampDel = await request(app)
+      .delete(`/api/campaigns/${campId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(rCampDel.status).toBe(200);
+    expect(rCampDel.body.deleted).toBe(true);
+  });
+
+  test('cliente y auditor reciben 403 al intentar editar o eliminar entidades', async () => {
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        const uid = params[0];
+        const rol = uid === auditorId ? 'auditor' : 'cliente';
+        return { rows: [{ id: 'm-ro', organizacion_id: orgId, usuario_id: uid, rol, activo: true }] };
+      }
+      return { rows: [] };
+    });
+
+    for (const [uid, rol] of [
+      [clientId, 'cliente'],
+      [auditorId, 'auditor'],
+    ]) {
+      const token = signFor(uid, rol);
+      const resCampDel = await request(app)
+        .delete(`/api/campaigns/${campId}`)
+        .set('Authorization', `Bearer ${token}`);
+      const resGoalPatch = await request(app)
+        .patch(`/api/campaigns/${campId}/goals/${goalId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ valor_objetivo: 99 });
+      const resGeoDel = await request(app)
+        .delete(`/api/geo/queries/${queryId}`)
+        .set('Authorization', `Bearer ${token}`);
+      const resRepDel = await request(app)
+        .delete(`/api/reports/${reportId}`)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(resCampDel.status).toBe(403);
+      expect(resGoalPatch.status).toBe(403);
+      expect(resGeoDel.status).toBe(403);
+      expect(resRepDel.status).toBe(403);
+    }
+  });
+});

@@ -101,6 +101,16 @@ async function createReport({
   return result.rows[0];
 }
 
+async function deleteReport(organizacionId, id) {
+  const result = await db.query(
+    `DELETE FROM informes
+     WHERE organizacion_id = $1 AND id = $2
+     RETURNING id`,
+    [organizacionId, id]
+  );
+  return result.rows[0] || null;
+}
+
 module.exports = {
   listConversations,
   getConversationById,
@@ -108,4 +118,5 @@ module.exports = {
   listMessages,
   listReports,
   createReport,
+  deleteReport,
 };

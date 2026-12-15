@@ -82,6 +82,18 @@ async function createReport(req, res, next) {
   }
 }
 
+async function deleteReport(req, res, next) {
+  try {
+    const result = await reportChatService.deleteReport({
+      organizacionId: orgId(req),
+      id: req.params.id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listConversations,
   createConversation,
@@ -89,4 +101,5 @@ module.exports = {
   postMessage,
   listReports,
   createReport,
+  deleteReport,
 };

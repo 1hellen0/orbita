@@ -43,10 +43,12 @@ function getStatusPillClass(estado) {
 
 export default function HistoryPage() {
   const { user } = useAuth();
+  const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const orgName = user?.organizacion_nombre || 'Mi organización';
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deletingReportId, setDeletingReportId] = useState(null);
 
   const [campaigns, setCampaigns] = useState([]);
   const [detailsByCamp, setDetailsByCamp] = useState({});
@@ -342,9 +344,35 @@ export default function HistoryPage() {
                       </div>
                       <ul className="dash-context-list">
                         {campReports.slice(0, 3).map((rep) => (
-                          <li key={rep.id}>
-                            <strong>{rep.titulo || 'Informe de campaña'}</strong>
-                            <span className="hero-note">{formatDate(rep.creado_en)}</span>
+                          <li key={rep.id} className="crud-list-row">
+                            <div>
+                              <strong>{rep.titulo || 'Informe de campaña'}</strong>
+                              <span className="hero-note"> · {formatDate(rep.creado_en)}</span>
+                            </div>
+                            {canWrite && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                                disabled={deletingReportId === rep.id}
+                                onClick={async () => {
+                                  if (!window.confirm(`¿Eliminar el informe "${rep.titulo || 'Informe'}"?`)) {
+                                    return;
+                                  }
+                                  setDeletingReportId(rep.id);
+                                  try {
+                                    await reportsApi.deleteReport(rep.id);
+                                    setReports((prev) => prev.filter((r) => r.id !== rep.id));
+                                  } catch (err) {
+                                    setError(err.message || 'No se pudo eliminar el informe.');
+                                  } finally {
+                                    setDeletingReportId(null);
+                                  }
+                                }}
+                              >
+                                {deletingReportId === rep.id ? '...' : 'Eliminar'}
+                              </button>
+                            )}
                           </li>
                         ))}
                       </ul>

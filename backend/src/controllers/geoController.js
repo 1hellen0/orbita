@@ -57,10 +57,23 @@ async function getEchoMap(req, res, next) {
   }
 }
 
+async function deleteQuery(req, res, next) {
+  try {
+    const result = await geoService.deleteQuery({
+      organizacionId: orgId(req),
+      id: req.params.id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listQueries,
   createQuery,
   updateQuery,
+  deleteQuery,
   listExecutions,
   getEchoMap,
 };
