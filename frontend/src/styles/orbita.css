@@ -2068,10 +2068,11 @@ img {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  height: 100%;
-  min-height: 720px;
+  height: 0;
+  min-height: 100%;
   max-height: none;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .chat-chips {
@@ -2104,9 +2105,9 @@ img {
 }
 
 .chat-thread {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-height: 0;
-  max-height: 540px;
+  max-height: none;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2220,13 +2221,15 @@ img {
   min-width: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .chat-main {
     height: 74dvh;
     min-height: 420px;
     max-height: 78dvh;
   }
+}
 
+@media (max-width: 768px) {
   .chat-input-row {
     flex-wrap: wrap;
   }
