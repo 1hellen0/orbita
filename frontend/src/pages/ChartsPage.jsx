@@ -9,6 +9,8 @@ import {
   Users,
   Activity,
   ArrowRight,
+  Target,
+  TrendingUp,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
@@ -130,6 +132,8 @@ export default function ChartsPage() {
 
   const [campaigns, setCampaigns] = useState([]);
   const [campaignDetails, setCampaignDetails] = useState({});
+  const [goalsByCampaign, setGoalsByCampaign] = useState({});
+  const [metricsByCampaign, setMetricsByCampaign] = useState({});
   const [executions, setExecutions] = useState([]);
   const [echoMap, setEchoMap] = useState(null);
   const [teamWorkload, setTeamWorkload] = useState([]);
@@ -174,15 +178,35 @@ export default function ChartsPage() {
           setTeamWorkload(workRes.value.miembros || []);
         }
 
-        // Load details (canales) for registered campaigns
+        // Load details (canales), goals and metrics for registered campaigns
         const detailMap = {};
+        const goalsMap = {};
+        const metricsMap = {};
         await Promise.allSettled(
           campList.slice(0, 20).map(async (c) => {
-            const detail = await campaignsApi.getById(c.id);
-            if (detail) detailMap[c.id] = detail;
+            const [dRes, gRes, mRes] = await Promise.allSettled([
+              campaignsApi.getById(c.id),
+              campaignsApi.listGoals(c.id),
+              campaignsApi.listMetrics(c.id),
+            ]);
+            if (dRes.status === 'fulfilled' && dRes.value) detailMap[c.id] = dRes.value;
+            if (gRes.status === 'fulfilled' && gRes.value) {
+              goalsMap[c.id] = Array.isArray(gRes.value)
+                ? gRes.value
+                : gRes.value?.metas || gRes.value?.items || [];
+            }
+            if (mRes.status === 'fulfilled' && mRes.value) {
+              metricsMap[c.id] = Array.isArray(mRes.value)
+                ? mRes.value
+                : mRes.value?.metricas || mRes.value?.items || [];
+            }
           })
         );
-        if (active) setCampaignDetails(detailMap);
+        if (active) {
+          setCampaignDetails(detailMap);
+          setGoalsByCampaign(goalsMap);
+          setMetricsByCampaign(metricsMap);
+        }
       } catch (err) {
         if (active) setError(err.message || 'No se pudieron cargar las métricas gráficas.');
       } finally {
@@ -350,7 +374,64 @@ export default function ChartsPage() {
     ];
   }, [echoMap]);
 
-  // 6. Admin: Carga del equipo (completadas vs pendientes)
+  // 6. Cumplimiento de Metas (Objetivo vs Valor actual)
+  const goalsComparison = useMemo(() => {
+    const rows = [];
+    filteredCampaigns.forEach((c) => {
+      const cGoals = goalsByCampaign[c.id] || [];
+      const cMetrics = metricsByCampaign[c.id] || [];
+      cGoals.forEach((g) => {
+        const latest = cMetrics.find(
+          (m) =>
+            String(m.nombre_metrica || '').toLowerCase() ===
+            String(g.nombre_metrica || '').toLowerCase()
+        );
+        const objetivo = Number(g.valor_objetivo || 0);
+        const actual = latest ? Number(latest.valor || 0) : 0;
+        const pctReal = objetivo > 0 ? Math.round((actual / objetivo) * 100) : 0;
+        rows.push({
+          id: g.id,
+          label: selectedCampaignId ? g.nombre_metrica : `${g.nombre_metrica} (${c.nombre})`,
+          objetivo,
+          actual,
+          pctReal,
+        });
+      });
+    });
+    const maxVal = Math.max(...rows.map((r) => Math.max(r.objetivo, r.actual)), 1);
+    return { rows: rows.slice(0, 10), maxVal };
+  }, [filteredCampaigns, goalsByCampaign, metricsByCampaign, selectedCampaignId]);
+
+  // 7. Métricas de Rendimiento Registradas (metricas_campana)
+  const recordedMetricsItems = useMemo(() => {
+    const map = new Map();
+    filteredCampaigns.forEach((c) => {
+      const cMetrics = metricsByCampaign[c.id] || [];
+      cMetrics.forEach((m) => {
+        const name = m.nombre_metrica || 'Métrica';
+        const prev = map.get(name) || { total: 0, count: 0, latest: 0, latestDate: null };
+        const val = Number(m.valor || 0);
+        prev.total += val;
+        prev.count += 1;
+        if (!prev.latestDate) {
+          prev.latest = val;
+          prev.latestDate = m.creada_en || m.fecha || null;
+        }
+        map.set(name, prev);
+      });
+    });
+    return Array.from(map.entries())
+      .map(([label, stat]) => ({
+        label,
+        value: stat.total,
+        color: '#06392C',
+        meta: `${stat.count} lectura${stat.count === 1 ? '' : 's'} · Última: ${formatNumber(stat.latest)}`,
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 10);
+  }, [filteredCampaigns, metricsByCampaign]);
+
+  // 8. Admin: Carga del equipo (completadas vs pendientes)
   const workloadChart = useMemo(() => {
     if (!isAdmin) return [];
     return teamWorkload.map((m) => ({
@@ -556,6 +637,98 @@ export default function ChartsPage() {
               <SvgHorizontalBars
                 items={echoBalance}
                 emptyText="El Mapa de Ecos está en 0. Crea consultas en GEO y Competencia para ver la distribución."
+              />
+            </article>
+
+            {/* 6. Cumplimiento de Metas (Objetivo vs Valor actual) */}
+            <article className="card">
+              <div className="eyebrow">
+                <Target size={15} /> Cumplimiento de Metas (Objetivo vs Actual)
+              </div>
+              {goalsComparison.rows.length === 0 ? (
+                <p className="card-text">
+                  {selectedCampaignId
+                    ? 'Esta campaña aún no tiene metas KPI registradas.'
+                    : 'Aún no hay metas KPI registradas en las campañas.'}
+                </p>
+              ) : (
+                <>
+                  <div className="charts-legend" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginBottom: 12 }}>
+                    <span className="charts-legend-item">
+                      <span className="charts-legend-dot" style={{ background: '#06392C' }} />
+                      Objetivo
+                    </span>
+                    <span className="charts-legend-item">
+                      <span className="charts-legend-dot" style={{ background: '#CD9BFF' }} />
+                      Valor actual
+                    </span>
+                  </div>
+                  <div className="charts-grouped-list">
+                    {goalsComparison.rows.map((g) => {
+                      const objPct = Math.max(4, Math.round((g.objetivo / goalsComparison.maxVal) * 100));
+                      const actPct =
+                        g.actual > 0
+                          ? Math.max(4, Math.round((g.actual / goalsComparison.maxVal) * 100))
+                          : 0;
+                      return (
+                        <div key={g.id} className="charts-grouped-row">
+                          <div className="charts-bar-head">
+                            <strong className="charts-bar-label" title={g.label}>
+                              {g.label}
+                            </strong>
+                            <span
+                              className={
+                                g.pctReal >= 100
+                                  ? 'status-pill status-pill-volt'
+                                  : 'status-pill status-pill-lilac'
+                              }
+                            >
+                              {g.pctReal}% avance
+                            </span>
+                          </div>
+                          <div className="charts-grouped-bars">
+                            <div className="charts-bar-head">
+                              <span className="hero-note">Objetivo</span>
+                              <span className="mono-cell" style={{ fontSize: '0.76rem' }}>
+                                {formatNumber(g.objetivo)}
+                              </span>
+                            </div>
+                            <svg viewBox="0 0 320 12" className="charts-bar-svg" preserveAspectRatio="none" aria-hidden="true">
+                              <rect x="0" y="1" width="320" height="10" rx="5" fill="#E5DEC9" />
+                              <rect x="0" y="1" width={(320 * objPct) / 100} height="10" rx="5" fill="#06392C" />
+                            </svg>
+                            <div className="charts-bar-head">
+                              <span className="hero-note">Valor actual</span>
+                              <span className="mono-cell" style={{ fontSize: '0.76rem' }}>
+                                {formatNumber(g.actual)}
+                              </span>
+                            </div>
+                            <svg viewBox="0 0 320 12" className="charts-bar-svg" preserveAspectRatio="none" aria-hidden="true">
+                              <rect x="0" y="1" width="320" height="10" rx="5" fill="#E5DEC9" />
+                              <rect x="0" y="1" width={(320 * actPct) / 100} height="10" rx="5" fill="#CD9BFF" />
+                            </svg>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </article>
+
+            {/* 7. Métricas de Rendimiento Registradas */}
+            <article className="card">
+              <div className="eyebrow">
+                <TrendingUp size={15} /> Métricas de Rendimiento Registradas
+              </div>
+              <SvgHorizontalBars
+                items={recordedMetricsItems}
+                color="#06392C"
+                emptyText={
+                  selectedCampaignId
+                    ? 'Esta campaña aún no tiene métricas registradas.'
+                    : 'Aún no hay métricas registradas en metricas_campana.'
+                }
               />
             </article>
 
