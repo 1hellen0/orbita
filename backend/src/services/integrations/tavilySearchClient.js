@@ -10,6 +10,11 @@ function createSearchError(statusCode, message, isTimeout = false) {
   return err;
 }
 
+function isConfigured() {
+  const apiKey = process.env.TAVILY_API_KEY || env.tavilyApiKey;
+  return Boolean(apiKey && !/reemplazar_por_/i.test(apiKey));
+}
+
 async function searchWeb({
   query,
   maxResults = 6,
@@ -80,4 +85,4 @@ async function searchWeb({
   }
 }
 
-module.exports = { searchWeb };
+module.exports = { searchWeb, isConfigured };

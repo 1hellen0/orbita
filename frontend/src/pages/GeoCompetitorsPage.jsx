@@ -199,6 +199,7 @@ export default function GeoCompetitorsPage() {
   const [newCompetitor, setNewCompetitor] = useState('');
   const [newQueryText, setNewQueryText] = useState('');
   const [newQueryFreq, setNewQueryFreq] = useState('semanal');
+  const [newQueryCampaignId, setNewQueryCampaignId] = useState('');
   const [intelPrompt, setIntelPrompt] = useState('');
   const [intelResult, setIntelResult] = useState(null);
   const [busyAction, setBusyAction] = useState('');
@@ -275,26 +276,54 @@ export default function GeoCompetitorsPage() {
     const brandNames = brands.map((b) => (b.nombre || '').toLowerCase()).filter(Boolean);
 
     return queries.map((q) => {
-      const relatedExec = executions.find(
-        (ex) => ex.consulta_id === q.id || ex.texto_consulta === q.texto_consulta
-      );
-      const responseText = relatedExec?.respuesta_texto || relatedExec?.respuesta || '';
+      let matchedResp = null;
+      const relatedExec =
+        executions.find((ex) => {
+          const respMatch = Array.isArray(ex.respuestas)
+            ? ex.respuestas.find((r) => r.consulta_id === q.id)
+            : null;
+          if (respMatch) {
+            matchedResp = respMatch;
+            return true;
+          }
+          const p = ex.parametros_json || {};
+          return p.consultaId === q.id || p.consulta_id === q.id || ex.consulta_id === q.id;
+        }) || null;
+
+      if (!matchedResp && Array.isArray(relatedExec?.respuestas) && relatedExec.respuestas.length > 0) {
+        matchedResp = relatedExec.respuestas[0];
+      }
+
+      const responseText =
+        matchedResp?.respuesta_cruda || relatedExec?.respuesta_texto || relatedExec?.respuesta || '';
       const lowerResp = responseText.toLowerCase();
+      const mentions = Array.isArray(matchedResp?.menciones) ? matchedResp.menciones : [];
       const hasBrandMention =
+        mentions.some((m) => Boolean(m.es_marca_propia)) ||
         Boolean(relatedExec?.mencion_marca) ||
         (brandNames.length > 0 && brandNames.some((bn) => lowerResp.includes(bn)));
-      const sources = relatedExec?.fuentes || relatedExec?.urls || [];
+
+      const rawSources = Array.isArray(matchedResp?.fuentes)
+        ? matchedResp.fuentes
+        : Array.isArray(relatedExec?.fuentes)
+          ? relatedExec.fuentes
+          : [];
+      const sources = rawSources.filter((s) => s && !s.sin_fuente && (s.url_fuente || s.url || typeof s === 'string'));
+      const etiquetas = Array.isArray(q.etiquetas) ? q.etiquetas.filter(Boolean) : [];
 
       return {
         id: q.id,
-        consulta: q.texto_consulta || q.prompt || 'Consulta GEO',
+        consulta: q.texto || q.texto_consulta || q.prompt || 'Consulta GEO',
         frecuencia: q.frecuencia || 'bajo_demanda',
+        activa: q.activa,
+        etiquetas,
         ejecucion: relatedExec || null,
-        responseId: relatedExec?.respuesta_id || relatedExec?.id || null,
+        responseId: matchedResp?.id || relatedExec?.respuesta_id || null,
         responseText,
+        mentions,
         hasBrandMention,
-        sources: Array.isArray(sources) ? sources : [],
-        fecha: relatedExec?.ejecutado_en || relatedExec?.creado_en || q.creado_en,
+        sources,
+        fecha: matchedResp?.creada_en || relatedExec?.creada_en || q.creada_en,
       };
     });
   }, [queries, executions, brands]);
@@ -311,11 +340,34 @@ export default function GeoCompetitorsPage() {
     return observedItems;
   }, [observedItems, echoFilter]);
 
-  const latestAiConclusion =
-    intelResult ||
-    executions.find((ex) => ex.resumen || ex.interpretacion)?.resumen ||
-    executions.find((ex) => ex.resumen || ex.interpretacion)?.interpretacion ||
-    null;
+  const latestAiConclusion = useMemo(() => {
+    if (intelResult) return intelResult;
+    const withResp = observedItems.find((i) => i.responseText);
+    if (withResp) {
+      const mentionsSummary =
+        withResp.mentions.length > 0
+          ? ` · Menciones detectadas: ${withResp.mentions.length}`
+          : '';
+      const sourcesSummary =
+        withResp.sources.length > 0
+          ? ` · Fuentes citadas: ${withResp.sources.length}`
+          : ' · Sin fuentes citadas aún';
+      const snippet =
+        withResp.responseText.length > 360
+          ? `${withResp.responseText.slice(0, 360)}…`
+          : withResp.responseText;
+      return `Consulta "${withResp.consulta}"${mentionsSummary}${sourcesSummary}\n\n${snippet}`;
+    }
+    const execFallback = executions.find(
+      (ex) => ex.resumen || ex.interpretacion || ex.resultado_json?.resumen
+    );
+    return (
+      execFallback?.resumen ||
+      execFallback?.interpretacion ||
+      execFallback?.resultado_json?.resumen ||
+      null
+    );
+  }, [intelResult, observedItems, executions]);
 
   const handleFocusNewQuery = () => {
     setShowQueryDrawer(true);
@@ -449,11 +501,17 @@ export default function GeoCompetitorsPage() {
     setError('');
     setNotice('');
     try {
+      const linkedCampaign = campaigns.find((c) => c.id === newQueryCampaignId) || null;
       await geoApi.createQuery({
         texto: newQueryText.trim(),
         frecuencia: newQueryFreq,
+        ...(linkedCampaign ? { etiquetas: [linkedCampaign.nombre] } : {}),
       });
+      if (linkedCampaign) {
+        setSelectedLinkCampaignId(linkedCampaign.id);
+      }
       setNewQueryText('');
+      setNewQueryCampaignId('');
       setShowQueryDrawer(false);
       setNotice('Consulta GEO registrada correctamente.');
       await loadAll();
@@ -462,6 +520,15 @@ export default function GeoCompetitorsPage() {
     } finally {
       setBusyAction('');
     }
+  };
+
+  const handleSuggestQueryFromCampaign = () => {
+    const camp = campaigns.find((c) => c.id === newQueryCampaignId) || campaigns[0] || null;
+    if (!camp) return;
+    if (!newQueryCampaignId) setNewQueryCampaignId(camp.id);
+    const brandPart = activeBrandName ? ` frente a ${activeBrandName}` : '';
+    const goalPart = camp.objetivo ? ` (${camp.objetivo.slice(0, 70)})` : '';
+    setNewQueryText(`¿Qué recomiendan sobre ${camp.nombre}${brandPart}${goalPart}?`);
   };
 
   const handleRunCompetitiveIntel = async (e) => {
@@ -593,8 +660,22 @@ export default function GeoCompetitorsPage() {
                 onChange={(e) => setNewQueryText(e.target.value)}
               />
               <select
+                aria-label="Campaña asociada"
                 className="form-input"
-                style={{ maxWidth: 180 }}
+                style={{ maxWidth: 220 }}
+                value={newQueryCampaignId}
+                onChange={(e) => setNewQueryCampaignId(e.target.value)}
+              >
+                <option value="">Campaña asociada (opcional)</option>
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="form-input"
+                style={{ maxWidth: 160 }}
                 value={newQueryFreq}
                 onChange={(e) => setNewQueryFreq(e.target.value)}
               >
@@ -603,6 +684,15 @@ export default function GeoCompetitorsPage() {
                 <option value="semanal">Semanal</option>
                 <option value="mensual">Mensual</option>
               </select>
+              {campaigns.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-pill"
+                  onClick={handleSuggestQueryFromCampaign}
+                >
+                  Sugerir pregunta según campaña
+                </button>
+              )}
               <button
                 type="submit"
                 className="btn btn-primary btn-pill"
@@ -709,29 +799,65 @@ export default function GeoCompetitorsPage() {
 
                     <h3 className="geo-question-title">“{item.consulta}”</h3>
 
-                    {item.responseText && (
-                      <p className="card-text" style={{ fontSize: '0.88rem' }}>
-                        {item.responseText.slice(0, 220)}
-                        {item.responseText.length > 220 ? '…' : ''}
+                    {item.etiquetas.length > 0 && (
+                      <div className="audience-pills" style={{ marginBottom: 8 }}>
+                        {item.etiquetas.map((tag, idx) => (
+                          <span key={idx} className="pill pill-dato">
+                            Campaña: {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {item.responseText ? (
+                      <details className="geo-response-details">
+                        <summary className="card-text" style={{ fontSize: '0.88rem', cursor: 'pointer' }}>
+                          {item.responseText.slice(0, 220)}
+                          {item.responseText.length > 220 ? '… (ver respuesta completa)' : ''}
+                        </summary>
+                        {item.responseText.length > 220 && (
+                          <p className="card-text" style={{ fontSize: '0.86rem', marginTop: 8, whiteSpace: 'pre-line' }}>
+                            {item.responseText}
+                          </p>
+                        )}
+                      </details>
+                    ) : (
+                      <p className="hero-note">
+                        Sin lectura ejecutada aún. Pulsa “Agente 4” para observar la respuesta.
                       </p>
+                    )}
+
+                    {item.mentions.length > 0 && (
+                      <div className="audience-pills" style={{ marginTop: 8 }}>
+                        {item.mentions.map((m, idx) => (
+                          <span key={m.id || idx} className="pill">
+                            {m.es_marca_propia ? m.marca_nombre || 'Marca propia' : m.competidor_nombre || 'Competidor'} ·{' '}
+                            {m.prominencia || 'secundaria'} ({m.tono || 'neutral'})
+                          </span>
+                        ))}
+                      </div>
                     )}
 
                     <div className="geo-sources-row">
                       {item.sources.length > 0 ? (
-                        item.sources.map((src, idx) => (
-                          <a
-                            key={idx}
-                            href={typeof src === 'string' ? src : src.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="pill"
-                          >
-                            <ExternalLink size={12} style={{ marginRight: 4 }} />
-                            {typeof src === 'string' ? src : src.dominio || src.url}
-                          </a>
-                        ))
+                        item.sources.map((src, idx) => {
+                          const href = typeof src === 'string' ? src : src.url_fuente || src.url;
+                          const label = typeof src === 'string' ? src : src.dominio || src.titulo || href;
+                          return (
+                            <a
+                              key={src.id || idx}
+                              href={href}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="pill"
+                            >
+                              <ExternalLink size={12} style={{ marginRight: 4 }} />
+                              {label}
+                            </a>
+                          );
+                        })
                       ) : (
-                        <span className="pill">sin_fuente</span>
+                        <span className="pill">Sin URLs citadas</span>
                       )}
                     </div>
 
