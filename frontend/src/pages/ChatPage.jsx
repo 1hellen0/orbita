@@ -224,7 +224,7 @@ export default function ChatPage() {
           setActiveConvId(null);
         }
       } catch (err) {
-        if (active) setError(err.message || 'No se pudo cargar el chat de marketing.');
+        if (active) setError(err.message || 'No se pudo cargar el Asistente Órbita.');
       } finally {
         if (active) setLoadingInit(false);
       }
@@ -447,7 +447,7 @@ export default function ChatPage() {
             <div className="card" style={{ background: '#EFE9DC' }}>
               <div className="eyebrow">{orgName}</div>
               <h1 className="section-heading" style={{ fontSize: '1.7rem', marginBottom: 8 }}>
-                Chat de marketing
+                Asistente Órbita
               </h1>
               <p className="card-text" style={{ marginBottom: 16 }}>
                 Consulta tus campañas pasadas o investiga señales de mercado con fuentes trazables.

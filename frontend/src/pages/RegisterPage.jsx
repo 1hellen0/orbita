@@ -100,7 +100,7 @@ export default function RegisterPage() {
               <p className="login-roles-text" style={{ marginBottom: 0 }}>
                 Tu organización mantiene completamente separados sus <strong>campañas</strong>,{' '}
                 <strong>métricas</strong>, <strong>consultas GEO</strong> y{' '}
-                <strong>chat de marketing</strong>. Ninguna otra organización puede ver ni cruzar tu
+                <strong>Asistente Órbita</strong>. Ninguna otra organización puede ver ni cruzar tu
                 información.
               </p>
             </div>
