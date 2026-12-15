@@ -193,4 +193,57 @@ describe('CRUD completitud: Editar y Eliminar en Campañas, Tareas, Metas, Métr
       expect(resRepDel.status).toBe(403);
     }
   });
+
+  test('analista elimina marcas y competidores en /api/geo/brands/:id y /api/geo/competitors/:id y cliente/auditor reciben 403', async () => {
+    const brandId = '90000000-0000-4000-8000-000000000010';
+    const compId = '90000000-0000-4000-8000-000000000020';
+
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        return { rows: [{ id: 'm2', organizacion_id: orgId, usuario_id: analystId, rol: 'analista', activo: true }] };
+      }
+      return { rows: [] };
+    });
+
+    mockClient.query.mockImplementation(async (sql) => {
+      if (sql.includes('DELETE FROM marcas')) return { rows: [{ id: brandId }] };
+      if (sql.includes('DELETE FROM competidores WHERE')) return { rows: [{ id: compId }] };
+      return { rows: [] };
+    });
+
+    const analystToken = signFor(analystId, 'analista');
+    const delBrand = await request(app)
+      .delete(`/api/geo/brands/${brandId}`)
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(delBrand.status).toBe(200);
+    expect(delBrand.body.deleted).toBe(true);
+
+    const delComp = await request(app)
+      .delete(`/api/geo/competitors/${compId}`)
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(delComp.status).toBe(200);
+    expect(delComp.body.deleted).toBe(true);
+
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        const uid = params[0];
+        const rol = uid === auditorId ? 'auditor' : 'cliente';
+        return { rows: [{ id: 'm-ro', organizacion_id: orgId, usuario_id: uid, rol, activo: true }] };
+      }
+      return { rows: [] };
+    });
+
+    for (const [uid, rol] of [
+      [clientId, 'cliente'],
+      [auditorId, 'auditor'],
+    ]) {
+      const token = signFor(uid, rol);
+      const rB = await request(app).delete(`/api/geo/brands/${brandId}`).set('Authorization', `Bearer ${token}`);
+      const rC = await request(app).delete(`/api/geo/competitors/${compId}`).set('Authorization', `Bearer ${token}`);
+      expect(rB.status).toBe(403);
+      expect(rC.status).toBe(403);
+    }
+  });
 });
