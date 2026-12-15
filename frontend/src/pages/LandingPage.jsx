@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Menu,
   X,
@@ -16,6 +17,16 @@ import BrandLogo from '../components/BrandLogo';
 import MobileQrModal from '../components/MobileQrModal';
 import { useAuth } from '../context/AuthContext';
 import heroStudioImg from '../assets/hero-studio.png';
+
+const PUBLIC_APP_URL = 'https://orbita-nu-six.vercel.app';
+
+// Un QR en http://localhost no sirve al teléfono: usa el origen actual solo si es HTTPS.
+function getMobileQrUrl() {
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+    return window.location.origin;
+  }
+  return PUBLIC_APP_URL;
+}
 
 const FAQS = [
   {
@@ -40,6 +51,7 @@ export default function LandingPage() {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const mobileQrUrl = getMobileQrUrl();
 
   return (
     <div className="landing-wrapper">
@@ -176,6 +188,39 @@ export default function LandingPage() {
               <span className="pill pill-dato">Empresas turísticas</span>
               <span className="pill">Equipos de marketing</span>
               <span className="pill">Pymes</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 3b. Tarjeta QR para abrir en móvil */}
+        <section className="section-tight" aria-labelledby="mobile-qr-title">
+          <div className="container">
+            <div className="mobile-qr-card">
+              <div className="mobile-qr-copy">
+                <div className="eyebrow">
+                  <QrCode size={15} />
+                  Móvil
+                </div>
+                <h2 id="mobile-qr-title" className="mobile-qr-title">
+                  Ábrelo en tu móvil
+                </h2>
+                <p className="mobile-qr-sub">
+                  Escanea el código QR para probar Órbita desde tu teléfono.
+                </p>
+                <a className="mobile-qr-link" href={mobileQrUrl} target="_blank" rel="noopener noreferrer">
+                  {mobileQrUrl.replace(/^https?:\/\//, '')}
+                </a>
+              </div>
+              <div className="mobile-qr-code" role="img" aria-label={`Código QR que enlaza a ${mobileQrUrl}`}>
+                <QRCodeSVG
+                  value={mobileQrUrl}
+                  size={164}
+                  bgColor="#FFFFFF"
+                  fgColor="#06392C"
+                  level="M"
+                  includeMargin
+                />
+              </div>
             </div>
           </div>
         </section>
