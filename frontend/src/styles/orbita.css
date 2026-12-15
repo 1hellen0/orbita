@@ -4347,4 +4347,36 @@ img {
   .team-mgmt-form {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .crud-inline-edit {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.crud-list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crud-row-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.crud-inline-edit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.crud-inline-edit .form-input {
+  flex: 1;
+  min-width: 140px;
 }

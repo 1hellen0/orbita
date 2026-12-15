@@ -202,6 +202,8 @@ export default function GeoCompetitorsPage() {
   const [intelPrompt, setIntelPrompt] = useState('');
   const [intelResult, setIntelResult] = useState(null);
   const [busyAction, setBusyAction] = useState('');
+  const [editingQueryId, setEditingQueryId] = useState(null);
+  const [editQueryText, setEditQueryText] = useState('');
 
   const loadAll = async () => {
     setLoading(true);
@@ -340,6 +342,50 @@ export default function GeoCompetitorsPage() {
       setLinkError(err.message || 'No se pudo guardar el hallazgo en la campaña.');
     } finally {
       setLinking(false);
+    }
+  };
+
+  const handleToggleQueryActive = async (item) => {
+    if (!canWrite) return;
+    setBusyAction(`toggle-q-${item.id}`);
+    setError('');
+    try {
+      await geoApi.updateQuery(item.id, { activa: !item.activa });
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo actualizar el estado de la consulta.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleSaveQueryEdit = async (queryId) => {
+    if (!canWrite || editQueryText.trim().length < 5) return;
+    setBusyAction(`edit-q-${queryId}`);
+    setError('');
+    try {
+      await geoApi.updateQuery(queryId, { texto: editQueryText.trim() });
+      setEditingQueryId(null);
+      setEditQueryText('');
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo editar la consulta GEO.');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleDeleteQuery = async (queryId) => {
+    if (!canWrite || !window.confirm('¿Eliminar esta consulta GEO?')) return;
+    setBusyAction(`del-q-${queryId}`);
+    setError('');
+    try {
+      await geoApi.deleteQuery(queryId);
+      await loadAll();
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la consulta GEO.');
+    } finally {
+      setBusyAction('');
     }
   };
 
@@ -727,9 +773,64 @@ export default function GeoCompetitorsPage() {
                               {busyAction === `mentions-${item.responseId}` ? '...' : 'Agente 5'}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-pill"
+                            style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+                            disabled={busyAction === `toggle-q-${item.id}`}
+                            onClick={() => handleToggleQueryActive(item)}
+                          >
+                            {item.activa === false ? 'Activar' : 'Pausar'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-pill"
+                            style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+                            onClick={() => {
+                              setEditingQueryId(item.id);
+                              setEditQueryText(item.consulta || '');
+                            }}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-pill"
+                            style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+                            disabled={busyAction === `del-q-${item.id}`}
+                            onClick={() => handleDeleteQuery(item.id)}
+                          >
+                            Eliminar
+                          </button>
                         </div>
                       )}
                     </div>
+                    {canWrite && editingQueryId === item.id && (
+                      <div className="crud-inline-edit">
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={editQueryText}
+                          onChange={(e) => setEditQueryText(e.target.value)}
+                          placeholder="Texto de la consulta (mín. 5 caracteres)"
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={busyAction === `edit-q-${item.id}` || editQueryText.trim().length < 5}
+                          onClick={() => handleSaveQueryEdit(item.id)}
+                        >
+                          Guardar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setEditingQueryId(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>

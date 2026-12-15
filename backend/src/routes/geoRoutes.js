@@ -37,6 +37,13 @@ router.patch(
   ]),
   geoController.updateQuery
 );
+router.delete(
+  '/queries/:id',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  geoController.deleteQuery
+);
 
 router.get('/executions', authJwt, requireRole(...READ_ROLES), requireOrgMembership, geoController.listExecutions);
 router.get('/echo-map', authJwt, requireRole(...READ_ROLES), requireOrgMembership, geoController.getEchoMap);

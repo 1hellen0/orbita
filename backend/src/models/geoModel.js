@@ -100,10 +100,21 @@ async function listSources(organizacionId) {
   return result.rows;
 }
 
+async function deleteGeoQuery(organizacionId, id) {
+  const result = await db.query(
+    `DELETE FROM consultas_geo
+     WHERE organizacion_id = $1 AND id = $2
+     RETURNING id`,
+    [organizacionId, id]
+  );
+  return result.rows[0] || null;
+}
+
 module.exports = {
   listGeoQueries,
   createGeoQuery,
   updateGeoQuery,
+  deleteGeoQuery,
   listExecutions,
   listResponses,
   listMentions,

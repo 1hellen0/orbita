@@ -66,5 +66,12 @@ router.post(
   ]),
   reportChatController.createReport
 );
+router.delete(
+  '/reports/:id',
+  authJwt,
+  requireRole(...REPORT_WRITE_ROLES),
+  requireOrgMembership,
+  reportChatController.deleteReport
+);
 
 module.exports = router;

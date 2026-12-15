@@ -81,11 +81,20 @@ async function createReport({ organizacionId, creadoPor, payload }) {
   });
 }
 
+async function deleteReport({ organizacionId, id }) {
+  const deleted = await reportChatModel.deleteReport(organizacionId, id);
+  if (!deleted) {
+    throw createError(404, 'Informe no encontrado en esta organización.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
 module.exports = {
   listConversations,
   createConversation,
   listMessages,
   listReports,
   createReport,
+  deleteReport,
   validateReportSourceByType,
 };

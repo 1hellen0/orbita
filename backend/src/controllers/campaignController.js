@@ -198,18 +198,89 @@ async function listAnalyses(req, res, next) {
   }
 }
 
+async function deleteCampaign(req, res, next) {
+  try {
+    const result = await campaignService.deleteCampaign({
+      organizacionId: orgId(req),
+      actorUserId: req.user.sub,
+      id: req.params.id,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteTask(req, res, next) {
+  try {
+    const result = await campaignService.deleteTask({
+      organizacionId: orgId(req),
+      campanaId: req.params.id,
+      taskId: req.params.taskId,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function updateGoal(req, res, next) {
+  try {
+    const goal = await campaignService.updateGoal({
+      organizacionId: orgId(req),
+      campanaId: req.params.id,
+      goalId: req.params.goalId,
+      fields: req.body,
+    });
+    return res.status(200).json(goal);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteGoal(req, res, next) {
+  try {
+    const result = await campaignService.deleteGoal({
+      organizacionId: orgId(req),
+      campanaId: req.params.id,
+      goalId: req.params.goalId,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteMetric(req, res, next) {
+  try {
+    const result = await campaignService.deleteMetric({
+      organizacionId: orgId(req),
+      campanaId: req.params.id,
+      metricId: req.params.metricId,
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
   createCampaign,
   updateCampaign,
+  deleteCampaign,
   listTasks,
   createTask,
   updateTask,
+  deleteTask,
   listGoals,
   createGoal,
+  updateGoal,
+  deleteGoal,
   listMetrics,
   recordMetric,
+  deleteMetric,
   listAlerts,
   updateAlertStatus,
   listAnalyses,

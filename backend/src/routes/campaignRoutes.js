@@ -57,10 +57,20 @@ router.patch(
   requireOrgMembership,
   validateBody([
     { field: 'nombre', required: false, type: 'string', minLength: 2, maxLength: 180 },
+    { field: 'objetivo', required: false, type: 'string' },
+    { field: 'audiencia', required: false, type: 'string' },
+    { field: 'publico_objetivo', required: false, type: 'string' },
     { field: 'marca_id', required: false, type: 'uuid' },
     { field: 'estado', required: false, enumValues: CAMPAIGN_STATES },
   ]),
   campaignController.updateCampaign
+);
+router.delete(
+  '/campaigns/:id',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  campaignController.deleteCampaign
 );
 
 router.get('/campaigns/:id/tasks', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.listTasks);
@@ -87,6 +97,13 @@ router.patch(
   ]),
   campaignController.updateTask
 );
+router.delete(
+  '/campaigns/:id/tasks/:taskId',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  campaignController.deleteTask
+);
 
 router.get('/campaigns/:id/goals', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.listGoals);
 router.post(
@@ -100,6 +117,21 @@ router.post(
   ]),
   campaignController.createGoal
 );
+router.patch(
+  '/campaigns/:id/goals/:goalId',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  validateBody([{ field: 'nombre_metrica', required: false, type: 'string', maxLength: 100 }]),
+  campaignController.updateGoal
+);
+router.delete(
+  '/campaigns/:id/goals/:goalId',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  campaignController.deleteGoal
+);
 
 router.get('/campaigns/:id/metrics', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.listMetrics);
 router.post(
@@ -112,6 +144,13 @@ router.post(
     { field: 'valor', required: true },
   ]),
   campaignController.recordMetric
+);
+router.delete(
+  '/campaigns/:id/metrics/:metricId',
+  authJwt,
+  requireRole(...WRITE_ROLES),
+  requireOrgMembership,
+  campaignController.deleteMetric
 );
 
 router.get('/campaigns/:id/alerts', authJwt, requireRole(...READ_ROLES), requireOrgMembership, campaignController.listAlerts);
