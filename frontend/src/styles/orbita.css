@@ -3833,31 +3833,6 @@ img {
   padding: 8px 10px;
 }
 
-.agent-tech-details {
-  border-top: 1px dashed var(--outline-variant);
-  padding-top: 8px;
-  font-size: 0.78rem;
-  color: var(--on-surface-variant);
-}
-
-.agent-tech-details summary {
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-
-.agent-tech-pre {
-  margin: 8px 0 0;
-  padding: 10px;
-  background: var(--tinta-oscura);
-  color: var(--papel-calido);
-  border-radius: 8px;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  overflow-x: auto;
-  max-height: 260px;
-}
-
 @media (max-width: 640px) {
   .agent-result-shell {
     padding: 12px;
