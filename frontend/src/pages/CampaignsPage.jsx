@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 import PilotAdGraphic from '../components/PilotAdGraphic';
+import AgentResultViewer from '../components/AgentResultViewer';
 import { useAuth } from '../context/AuthContext';
 import { campaignsApi, agentsApi, organizationsApi } from '../services/api';
 
@@ -679,7 +680,8 @@ export default function CampaignsPage() {
       const isActionableAgent = slug === 'campaign-monitor' || slug === 'strategy-advisor';
       setAiResult({
         slug,
-        text: out?.resumen || (typeof out === 'string' ? out : JSON.stringify(out, null, 2)),
+        raw: res,
+        text: out?.resumen || (typeof out === 'string' ? out : ''),
         recommendations: isActionableAgent ? extractAiRecommendations(out) : [],
       });
       if (slug === 'campaign-monitor') {
@@ -2391,18 +2393,14 @@ export default function CampaignsPage() {
 
                     {aiResult && (
                       <div style={{ marginTop: 14 }}>
-                        <div className="login-roles-label" style={{ marginBottom: 4 }}>
-                          RESULTADO ({aiResult.slug})
-                        </div>
-                        <p
-                          className="login-roles-text"
-                          style={{ whiteSpace: 'pre-line', marginBottom: 12 }}
-                        >
-                          {aiResult.text}
-                        </p>
+                        <AgentResultViewer
+                          slug={aiResult.slug}
+                          data={aiResult.raw}
+                          fallbackText={aiResult.text}
+                        />
 
                         {aiResult.recommendations && aiResult.recommendations.length > 0 && (
-                          <div className="ia-rec-list">
+                          <div className="ia-rec-list" style={{ marginTop: 12 }}>
                             <div className="login-roles-label">
                               ACCIONES SUGERIDAS · CONVERTIR EN TAREAS
                             </div>
