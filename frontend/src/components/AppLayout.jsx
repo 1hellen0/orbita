@@ -28,10 +28,10 @@ export default function AppLayout({ children }) {
   const navItems = [
     { to: '/dashboard', label: 'Inicio', icon: LayoutDashboard },
     { to: '/campanas', label: 'Campañas', icon: Megaphone },
-    { to: '/historial', label: 'Historial', icon: History },
     { to: '/geo', label: 'GEO y Competencia', icon: Radar },
     { to: '/chat', label: 'Asistente Órbita', icon: MessageSquare },
     { to: '/graficos', label: 'Gráficos', icon: BarChart3 },
+    { to: '/historial', label: 'Historial', icon: History },
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría', icon: ClipboardCheck }] : []),
   ];
 
