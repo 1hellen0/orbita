@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Lock,
@@ -185,6 +185,9 @@ function extractAiRecommendations(out) {
 
 export default function CampaignsPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isAdmin = user?.rol === 'administrador';
   const canWrite = user?.rol === 'administrador' || user?.rol === 'analista';
   const canViewAudit = user?.rol === 'administrador' || user?.rol === 'auditor';
@@ -514,6 +517,26 @@ export default function CampaignsPage() {
       loadDetail(selectedId);
     }
   }, [selectedId]);
+
+  // Recibe campanaId o geoContext al navegar desde /geo sin sobrescribir ediciones futuras
+  useEffect(() => {
+    const incomingCampId = location.state?.campanaId || searchParams.get('campanaId') || '';
+    const incomingGeoContext = location.state?.geoContext || '';
+
+    if (incomingCampId && campaigns.some((c) => c.id === incomingCampId)) {
+      setSelectedId(incomingCampId);
+    }
+
+    if (incomingGeoContext) {
+      setShowPilotBuilder(true);
+      setPilotDraft(null);
+      setPilotForm((prev) => ({
+        ...prev,
+        contexto_texto: incomingGeoContext,
+      }));
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+  }, [location.pathname, location.search, location.state, searchParams, campaigns, navigate]);
 
   useEffect(() => {
     let active = true;
