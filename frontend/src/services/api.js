@@ -181,6 +181,12 @@ export const organizationsApi = {
   getBrandBook: () => api.get('/organizations/brand-book'),
   updateBrandBook: (payload) => api.put('/organizations/brand-book', payload),
   uploadBrandBookPdf: (payload) => api.post('/organizations/brand-book/pdf', payload),
+  listMembers: () => api.get('/organizations/members'),
+  createMember: (payload) => api.post('/organizations/members', payload),
+  updateMember: (userId, payload) => api.patch(`/organizations/members/${userId}`, payload),
+  deleteMember: (userId) => api.delete(`/organizations/members/${userId}`),
 };
+
+export const organizationApi = organizationsApi;
 
 export { TOKEN_KEY, USER_KEY };
