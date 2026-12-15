@@ -256,16 +256,6 @@ export default function AgentResultViewer({ slug, data, fallbackText }) {
           )}
         </div>
       )}
-
-      {/* Opcional colapsable: JSON técnico */}
-      {cleanRoot && (
-        <details className="agent-tech-details">
-          <summary>Ver JSON técnico</summary>
-          <pre className="agent-tech-pre">
-            {typeof cleanRoot === 'string' ? cleanRoot : JSON.stringify(cleanRoot, null, 2)}
-          </pre>
-        </details>
-      )}
     </div>
   );
 }
