@@ -3903,7 +3903,8 @@ img {
   line-height: 0;
 }
 
-.mobile-qr-code svg {
+.mobile-qr-code svg,
+.mobile-qr-code img {
   display: block;
   width: 164px;
   max-width: 100%;
@@ -3936,4 +3937,11 @@ img {
   .mobile-qr-link {
     word-break: break-all;
   }
+}
+
+.audit-campaign-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
 }

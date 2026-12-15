@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, Bot, Lock, ArrowRight, UserCheck, Cpu, FileText } from 'lucide-react';
+import {
+  Shield,
+  Bot,
+  Lock,
+  ArrowRight,
+  UserCheck,
+  Cpu,
+  FileText,
+  Activity,
+  Sparkles,
+} from 'lucide-react';
 import AppLayout from '../components/AppLayout';
+import AgentResultViewer from '../components/AgentResultViewer';
 import { useAuth } from '../context/AuthContext';
-import { governanceApi, agentsApi } from '../services/api';
+import { governanceApi, agentsApi, campaignsApi } from '../services/api';
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '—';
@@ -23,12 +34,21 @@ function formatDateTime(dateStr) {
 export default function AuditGovernancePage() {
   const { user } = useAuth();
   const orgName = user?.organizacion_nombre || 'Mi organización';
+  const canRunAgent = user?.rol === 'administrador' || user?.rol === 'analista';
 
+  const [activeTab, setActiveTab] = useState('campanas'); // 'campanas' | 'legal'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [auditLogs, setAuditLogs] = useState([]);
   const [agentExecutions, setAgentExecutions] = useState([]);
   const [filter, setFilter] = useState('todas'); // 'todas' | 'humana' | 'sistema'
+
+  const [campaigns, setCampaigns] = useState([]);
+  const [selectedCampaignId, setSelectedCampaignId] = useState('');
+  const [campaignDetail, setCampaignDetail] = useState(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState('');
+  const [campaignAuditResult, setCampaignAuditResult] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -36,9 +56,10 @@ export default function AuditGovernancePage() {
       setLoading(true);
       setError('');
       try {
-        const [logsRes, execRes] = await Promise.allSettled([
+        const [logsRes, execRes, campRes] = await Promise.allSettled([
           governanceApi.getAuditLogs({ limit: 50 }),
           agentsApi.listExecutions(),
+          campaignsApi.list(),
         ]);
 
         if (!active) return;
@@ -56,6 +77,16 @@ export default function AuditGovernancePage() {
             : execRes.value?.ejecuciones || execRes.value?.items || [];
           setAgentExecutions(items);
         }
+
+        if (campRes.status === 'fulfilled') {
+          const items = Array.isArray(campRes.value)
+            ? campRes.value
+            : campRes.value?.items || campRes.value?.campanas || [];
+          setCampaigns(items);
+          if (items.length > 0) {
+            setSelectedCampaignId((prev) => prev || items[0].id);
+          }
+        }
       } catch (err) {
         if (active) setError(err.message || 'No se pudo cargar la bitácora de auditoría.');
       } finally {
@@ -69,6 +100,56 @@ export default function AuditGovernancePage() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    if (!selectedCampaignId) {
+      setCampaignDetail(null);
+      return () => {
+        active = false;
+      };
+    }
+    campaignsApi
+      .getById(selectedCampaignId)
+      .then((res) => {
+        if (active) setCampaignDetail(res || null);
+      })
+      .catch(() => {
+        if (active) setCampaignDetail(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedCampaignId]);
+
+  const selectedCampaign = useMemo(() => {
+    const base = campaigns.find((c) => c.id === selectedCampaignId) || null;
+    if (!base && !campaignDetail) return null;
+    return { ...(base || {}), ...(campaignDetail || {}) };
+  }, [campaigns, selectedCampaignId, campaignDetail]);
+
+  async function handleAuditCampaign() {
+    if (!selectedCampaignId || !canRunAgent) return;
+    setAuditLoading(true);
+    setAuditError('');
+    try {
+      const result = await agentsApi.runAgent('campaign-monitor', {
+        campana_id: selectedCampaignId,
+      });
+      setCampaignAuditResult(result);
+      const execRes = await agentsApi.listExecutions().catch(() => null);
+      if (execRes) {
+        const items = Array.isArray(execRes)
+          ? execRes
+          : execRes?.ejecuciones || execRes?.items || [];
+        setAgentExecutions(items);
+      }
+    } catch (err) {
+      setAuditError(err.message || 'No se pudo completar la auditoría de la campaña.');
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+
   const unifiedTimeline = useMemo(() => {
     const humanEvents = auditLogs.map((ev) => ({
       key: `audit-${ev.id}`,
@@ -76,7 +157,7 @@ export default function AuditGovernancePage() {
       title: ev.accion || 'Evento de seguridad',
       detail: `Entidad: ${ev.entidad || 'sistema'} · Resultado: ${ev.resultado || 'ok'}`,
       badge: 'Revisión humana',
-      fecha: ev.creado_en,
+      fecha: ev.creado_en || ev.creada_en || ev.fecha,
     }));
 
     const aiEvents = agentExecutions.map((ex) => ({
@@ -85,7 +166,7 @@ export default function AuditGovernancePage() {
       title: `Agente ${ex.agente || ex.tipo_agente || 'Órbita'}`,
       detail: `Proveedor: ${ex.proveedor || '—'} · Modelo: ${ex.modelo || '—'} · Estado: ${ex.estado || '—'}`,
       badge: 'Sistema / IA',
-      fecha: ex.creado_en,
+      fecha: ex.creada_en || ex.creado_en || ex.fecha,
     }));
 
     return [...humanEvents, ...aiEvents].sort(
@@ -131,8 +212,155 @@ export default function AuditGovernancePage() {
           </div>
         )}
 
-        {/* Barra de filtros + Garantía de control */}
-        <div className="audit-toolbar">
+        {/* Pestañas principales: Auditoría de Campañas vs Bitácora Legal */}
+        <div className="camp-filter-tabs" role="tablist" aria-label="Secciones de auditoría" style={{ marginBottom: 24 }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'campanas'}
+            className={`camp-tab-pill ${activeTab === 'campanas' ? 'active' : ''}`}
+            onClick={() => setActiveTab('campanas')}
+          >
+            Auditoría de Campañas ({campaigns.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'legal'}
+            className={`camp-tab-pill ${activeTab === 'legal' ? 'active' : ''}`}
+            onClick={() => setActiveTab('legal')}
+          >
+            Bitácora Legal (Ley 8968)
+          </button>
+        </div>
+
+        {activeTab === 'campanas' ? (
+          <section aria-label="Auditoría de Campañas">
+            {loading ? (
+              <p className="hero-note">Cargando campañas de {orgName}...</p>
+            ) : campaigns.length === 0 ? (
+              <div className="card dash-empty">
+                <h2 className="card-title">Aún no hay campañas para auditar</h2>
+                <p className="card-text">
+                  Crea una campaña en <strong>{orgName}</strong> para ejecutar el diagnóstico de
+                  salud y desviaciones KPI.
+                </p>
+                <Link to="/campanas" className="btn btn-primary btn-pill">
+                  Ir a Campañas <ArrowRight size={16} />
+                </Link>
+              </div>
+            ) : (
+              <div className="chat-sidebar" style={{ gap: 24 }}>
+                <div className="card">
+                  <div className="eyebrow">
+                    <Activity size={15} /> Selección de campaña
+                  </div>
+                  <div className="audit-campaign-picker">
+                    <div style={{ flex: 1, minWidth: 220 }}>
+                      <label htmlFor="audit-campaign-select" className="form-label">
+                        Campaña a auditar
+                      </label>
+                      <select
+                        id="audit-campaign-select"
+                        className="form-input"
+                        value={selectedCampaignId}
+                        onChange={(e) => {
+                          setSelectedCampaignId(e.target.value);
+                          setCampaignAuditResult(null);
+                          setAuditError('');
+                        }}
+                      >
+                        {campaigns.map((camp) => (
+                          <option key={camp.id} value={camp.id}>
+                            {camp.nombre} ({camp.estado || 'borrador'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {canRunAgent ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-pill"
+                        onClick={handleAuditCampaign}
+                        disabled={auditLoading || !selectedCampaignId}
+                      >
+                        <Sparkles size={16} />
+                        {auditLoading ? 'Auditando campaña...' : 'Auditar campaña'}
+                      </button>
+                    ) : (
+                      <span className="readonly-badge">
+                        <Lock size={14} /> Solo lectura (el rol auditor no ejecuta agentes)
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedCampaign && (
+                    <div className="grid-3" style={{ marginTop: 20 }}>
+                      <article className="card" style={{ background: '#EFE9DC' }}>
+                        <div className="card-step">Estado</div>
+                        <h3 className="card-title" style={{ textTransform: 'capitalize' }}>
+                          {selectedCampaign.estado || 'borrador'}
+                        </h3>
+                        <p className="card-text">
+                          {selectedCampaign.objetivo || 'Sin objetivo registrado'}
+                        </p>
+                      </article>
+                      <article className="card" style={{ background: '#EFE9DC' }}>
+                        <div className="card-step">Presupuesto</div>
+                        <h3 className="card-title">
+                          {selectedCampaign.presupuesto != null
+                            ? `${selectedCampaign.moneda || 'USD'} ${Number(
+                                selectedCampaign.presupuesto
+                              ).toLocaleString('es-CR')}`
+                            : 'No definido'}
+                        </h3>
+                        <p className="card-text">Asignado en la planificación</p>
+                      </article>
+                      <article className="card" style={{ background: '#EFE9DC' }}>
+                        <div className="card-step">Canales</div>
+                        <h3 className="card-title">
+                          {Array.isArray(selectedCampaign.canales) &&
+                          selectedCampaign.canales.length > 0
+                            ? `${selectedCampaign.canales.length} canal${
+                                selectedCampaign.canales.length === 1 ? '' : 'es'
+                              }`
+                            : 'Sin canales'}
+                        </h3>
+                        <p className="card-text">
+                          {Array.isArray(selectedCampaign.canales) &&
+                          selectedCampaign.canales.length > 0
+                            ? selectedCampaign.canales
+                                .map((ch) => (typeof ch === 'string' ? ch : ch.canal))
+                                .filter(Boolean)
+                                .join(', ')
+                            : 'Configura canales en /campanas'}
+                        </p>
+                      </article>
+                    </div>
+                  )}
+
+                  {auditError && (
+                    <div className="form-alert form-alert-error" role="alert" style={{ marginTop: 16 }}>
+                      {auditError}
+                    </div>
+                  )}
+                </div>
+
+                {campaignAuditResult && (
+                  <div className="card">
+                    <div className="eyebrow">
+                      <Bot size={15} /> Diagnóstico de auditoría ({selectedCampaign?.nombre})
+                    </div>
+                    <AgentResultViewer slug="campaign-monitor" data={campaignAuditResult} />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        ) : (
+          <>
+            {/* Barra de filtros + Garantía de control */}
+            <div className="audit-toolbar">
           <div className="camp-filter-tabs" style={{ marginBottom: 0 }} role="tablist">
             <button
               type="button"
@@ -281,7 +509,9 @@ export default function AuditGovernancePage() {
                   <tbody>
                     {agentExecutions.map((ex) => (
                       <tr key={ex.id}>
-                        <td className="mono-cell">{formatDateTime(ex.creado_en)}</td>
+                        <td className="mono-cell">
+                          {formatDateTime(ex.creada_en || ex.creado_en || ex.fecha)}
+                        </td>
                         <td>
                           <strong>{ex.agente || ex.tipo_agente || '—'}</strong>
                         </td>
@@ -330,6 +560,8 @@ export default function AuditGovernancePage() {
             </div>
           </section>
         </div>
+          </>
+        )}
       </div>
     </AppLayout>
   );
