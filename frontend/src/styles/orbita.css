@@ -4289,3 +4289,33 @@ img {
     align-items: flex-start;
   }
 }
+
+.geo-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.geo-link-select {
+  width: 100%;
+  background: var(--papel-calido);
+  color: var(--tinta-oscura);
+}
+
+.geo-link-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.geo-link-actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .geo-link-actions .btn {
+    font-size: 0.85rem;
+    padding: 10px 14px;
+  }
+}
