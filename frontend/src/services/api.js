@@ -111,13 +111,18 @@ export const campaignsApi = {
   getById: (id) => api.get(`/campaigns/${id}`),
   create: (payload) => api.post('/campaigns', payload),
   update: (id, payload) => api.patch(`/campaigns/${id}`, payload),
+  deleteCampaign: (id) => api.delete(`/campaigns/${id}`),
   listTasks: (id) => api.get(`/campaigns/${id}/tasks`),
   createTask: (id, payload) => api.post(`/campaigns/${id}/tasks`, payload),
   updateTask: (id, taskId, payload) => api.patch(`/campaigns/${id}/tasks/${taskId}`, payload),
+  deleteTask: (id, taskId) => api.delete(`/campaigns/${id}/tasks/${taskId}`),
   listGoals: (id) => api.get(`/campaigns/${id}/goals`),
   createGoal: (id, payload) => api.post(`/campaigns/${id}/goals`, payload),
+  updateGoal: (id, goalId, payload) => api.patch(`/campaigns/${id}/goals/${goalId}`, payload),
+  deleteGoal: (id, goalId) => api.delete(`/campaigns/${id}/goals/${goalId}`),
   listMetrics: (id) => api.get(`/campaigns/${id}/metrics`),
   createMetric: (id, payload) => api.post(`/campaigns/${id}/metrics`, payload),
+  deleteMetric: (id, metricId) => api.delete(`/campaigns/${id}/metrics/${metricId}`),
   listAlerts: (id) => api.get(`/campaigns/${id}/alerts`),
   listAnalysis: (id) => api.get(`/campaigns/${id}/analysis`),
   updateAlertStatus: (alertId, estado) => api.patch(`/alerts/${alertId}/status`, { estado }),
@@ -144,6 +149,8 @@ export const competitorsApi = {
 export const geoApi = {
   listQueries: () => api.get('/geo/queries'),
   createQuery: (payload) => api.post('/geo/queries', payload),
+  updateQuery: (id, payload) => api.patch(`/geo/queries/${id}`, payload),
+  deleteQuery: (id) => api.delete(`/geo/queries/${id}`),
   listExecutions: () => api.get('/geo/executions'),
   getEchoMap: () => api.get('/geo/echo-map'),
 };
@@ -166,6 +173,7 @@ export const conversationsApi = {
 export const reportsApi = {
   list: () => api.get('/reports'),
   create: (payload) => api.post('/reports', payload),
+  deleteReport: (id) => api.delete(`/reports/${id}`),
 };
 
 export const governanceApi = {

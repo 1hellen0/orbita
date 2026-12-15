@@ -355,18 +355,63 @@ async function getTeamActivity({ organizacionId, campanaId = null, limit = 40 })
   return { actividad };
 }
 
+async function deleteCampaign({ organizacionId, actorUserId, id }) {
+  const deleted = await campaignModel.deleteCampaignTransaction({ organizacionId, actorUserId, id });
+  if (!deleted) {
+    throw createError(404, 'Campaña no encontrada en esta organización.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
+async function deleteTask({ organizacionId, campanaId, taskId }) {
+  const deleted = await campaignModel.deleteTask({ organizacionId, campanaId, taskId });
+  if (!deleted) {
+    throw createError(404, 'Tarea no encontrada en esta campaña.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
+async function updateGoal({ organizacionId, campanaId, goalId, fields }) {
+  const updated = await campaignModel.updateGoal({ organizacionId, campanaId, goalId, fields });
+  if (!updated) {
+    throw createError(404, 'Meta no encontrada en esta campaña.');
+  }
+  return updated;
+}
+
+async function deleteGoal({ organizacionId, campanaId, goalId }) {
+  const deleted = await campaignModel.deleteGoal({ organizacionId, campanaId, goalId });
+  if (!deleted) {
+    throw createError(404, 'Meta no encontrada en esta campaña.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
+async function deleteMetric({ organizacionId, campanaId, metricId }) {
+  const deleted = await campaignModel.deleteMetric({ organizacionId, campanaId, metricId });
+  if (!deleted) {
+    throw createError(404, 'Métrica no encontrada en esta campaña.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
 module.exports = {
   listCampaigns,
   getCampaignById,
   createCampaign,
   updateCampaign,
+  deleteCampaign,
   listTasks,
   createTask,
   updateTask,
+  deleteTask,
   listGoals,
   createGoal,
+  updateGoal,
+  deleteGoal,
   listMetrics,
   recordMetric,
+  deleteMetric,
   calculateKpiDeviation,
   listAlerts,
   updateAlertStatus,

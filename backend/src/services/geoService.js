@@ -29,6 +29,14 @@ async function updateQuery({ organizacionId, id, fields }) {
   return updated;
 }
 
+async function deleteQuery({ organizacionId, id }) {
+  const deleted = await geoModel.deleteGeoQuery(organizacionId, id);
+  if (!deleted) {
+    throw notFound('Consulta GEO no encontrada en esta organización.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
 async function listExecutions(organizacionId) {
   const [ejecuciones, respuestas, menciones, fuentes] = await Promise.all([
     geoModel.listExecutions(organizacionId),
@@ -178,6 +186,7 @@ module.exports = {
   listQueries,
   createQuery,
   updateQuery,
+  deleteQuery,
   listExecutions,
   getEchoMap,
 };
