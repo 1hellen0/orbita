@@ -12,6 +12,7 @@ import {
   Radar,
   MessageSquare,
   ClipboardCheck,
+  BarChart3,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +31,7 @@ export default function AppLayout({ children }) {
     { to: '/historial', label: 'Historial', icon: History },
     { to: '/geo', label: 'GEO y Competencia', icon: Radar },
     { to: '/chat', label: 'Chat de marketing', icon: MessageSquare },
+    { to: '/graficos', label: 'Gráficos', icon: BarChart3 },
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría', icon: ClipboardCheck }] : []),
   ];
 

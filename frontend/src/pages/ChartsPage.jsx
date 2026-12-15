@@ -1,0 +1,551 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BarChart3,
+  Megaphone,
+  Share2,
+  Bot,
+  Radar,
+  Users,
+  Activity,
+  ArrowRight,
+} from 'lucide-react';
+import AppLayout from '../components/AppLayout';
+import { useAuth } from '../context/AuthContext';
+import { campaignsApi, agentsApi, geoApi } from '../services/api';
+
+const STATE_META = [
+  { key: 'por_lanzar', label: 'Por lanzar', color: '#CD9BFF', match: ['borrador', 'planificacion'] },
+  { key: 'activa', label: 'Activa', color: '#E6FF3A', match: ['activa', 'en_progreso'] },
+  { key: 'pausada', label: 'Pausada', color: '#8A8479', match: ['pausada'] },
+  { key: 'finalizada', label: 'Finalizada', color: '#06392C', match: ['completada', 'cancelada'] },
+];
+
+function formatNumber(n) {
+  return Number(n || 0).toLocaleString('es-CR');
+}
+
+function SvgDonut({ segments, total }) {
+  const radius = 56;
+  const strokeWidth = 22;
+  const circumference = 2 * Math.PI * radius;
+  let accumulated = 0;
+
+  return (
+    <div className="charts-donut-wrap">
+      <svg viewBox="0 0 160 160" className="charts-donut-svg" role="img" aria-label="Gráfico circular de estados">
+        <circle
+          cx="80"
+          cy="80"
+          r={radius}
+          fill="none"
+          stroke="#E5DEC9"
+          strokeWidth={strokeWidth}
+        />
+        {total > 0 &&
+          segments.map((seg) => {
+            if (seg.value <= 0) return null;
+            const ratio = seg.value / total;
+            const dash = ratio * circumference;
+            const offset = -accumulated * circumference;
+            accumulated += ratio;
+            return (
+              <circle
+                key={seg.key}
+                cx="80"
+                cy="80"
+                r={radius}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${dash} ${circumference - dash}`}
+                strokeDashoffset={offset}
+                transform="rotate(-90 80 80)"
+              />
+            );
+          })}
+        <text x="80" y="76" textAnchor="middle" className="charts-donut-total">
+          {total}
+        </text>
+        <text x="80" y="94" textAnchor="middle" className="charts-donut-sub">
+          campañas
+        </text>
+      </svg>
+
+      <ul className="charts-legend">
+        {segments.map((seg) => (
+          <li key={seg.key} className="charts-legend-item">
+            <span className="charts-legend-dot" style={{ background: seg.color }} />
+            <span>{seg.label}</span>
+            <strong className="mono-cell">{seg.value}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SvgHorizontalBars({ items, color = '#06392C', unitSuffix = '', emptyText }) {
+  if (!items || items.length === 0) {
+    return <p className="card-text">{emptyText}</p>;
+  }
+  const maxVal = Math.max(...items.map((i) => i.value), 1);
+
+  return (
+    <div className="charts-bars-list">
+      {items.map((item) => {
+        const pct = Math.max(4, Math.round((item.value / maxVal) * 100));
+        return (
+          <div key={item.label} className="charts-bar-row">
+            <div className="charts-bar-head">
+              <span className="charts-bar-label" title={item.label}>
+                {item.label}
+              </span>
+              <strong className="mono-cell">
+                {formatNumber(item.value)}
+                {unitSuffix}
+              </strong>
+            </div>
+            <svg viewBox="0 0 320 14" className="charts-bar-svg" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="2" width="320" height="10" rx="5" fill="#E5DEC9" />
+              <rect x="0" y="2" width={(320 * pct) / 100} height="10" rx="5" fill={item.color || color} />
+            </svg>
+            {item.meta && <div className="hero-note">{item.meta}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function ChartsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.rol === 'administrador';
+  const canReadExecutions = user?.rol !== 'cliente';
+  const orgName = user?.organizacion_nombre || 'Mi organización';
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedCampaignId, setSelectedCampaignId] = useState('');
+
+  const [campaigns, setCampaigns] = useState([]);
+  const [campaignDetails, setCampaignDetails] = useState({});
+  const [executions, setExecutions] = useState([]);
+  const [echoMap, setEchoMap] = useState(null);
+  const [teamWorkload, setTeamWorkload] = useState([]);
+  const [teamActivity, setTeamActivity] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadInitial() {
+      setLoading(true);
+      setError('');
+      try {
+        const [campRes, execRes, geoRes, workRes] = await Promise.allSettled([
+          campaignsApi.list(),
+          canReadExecutions ? agentsApi.listExecutions() : Promise.resolve(null),
+          geoApi.getEchoMap(),
+          isAdmin ? campaignsApi.getTeamWorkload() : Promise.resolve(null),
+        ]);
+
+        if (!active) return;
+
+        const campList =
+          campRes.status === 'fulfilled'
+            ? Array.isArray(campRes.value)
+              ? campRes.value
+              : campRes.value?.items || campRes.value?.campanas || []
+            : [];
+        setCampaigns(campList);
+
+        if (execRes.status === 'fulfilled' && execRes.value) {
+          const list = Array.isArray(execRes.value)
+            ? execRes.value
+            : execRes.value?.ejecuciones || execRes.value?.items || [];
+          setExecutions(list);
+        }
+
+        if (geoRes.status === 'fulfilled') {
+          setEchoMap(geoRes.value || null);
+        }
+
+        if (isAdmin && workRes.status === 'fulfilled' && workRes.value) {
+          setTeamWorkload(workRes.value.miembros || []);
+        }
+
+        // Load details (canales) for registered campaigns
+        const detailMap = {};
+        await Promise.allSettled(
+          campList.slice(0, 20).map(async (c) => {
+            const detail = await campaignsApi.getById(c.id);
+            if (detail) detailMap[c.id] = detail;
+          })
+        );
+        if (active) setCampaignDetails(detailMap);
+      } catch (err) {
+        if (active) setError(err.message || 'No se pudieron cargar las métricas gráficas.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadInitial();
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, canReadExecutions]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAdmin) return () => { active = false; };
+    setActivityLoading(true);
+    campaignsApi
+      .getTeamActivity(selectedCampaignId || null)
+      .then((res) => {
+        if (active) setTeamActivity(res?.actividad || []);
+      })
+      .catch(() => {
+        if (active) setTeamActivity([]);
+      })
+      .finally(() => {
+        if (active) setActivityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, selectedCampaignId]);
+
+  const filteredCampaigns = useMemo(() => {
+    if (!selectedCampaignId) return campaigns;
+    return campaigns.filter((c) => c.id === selectedCampaignId);
+  }, [campaigns, selectedCampaignId]);
+
+  // 1. Estados de campañas
+  const statusSegments = useMemo(() => {
+    return STATE_META.map((meta) => ({
+      ...meta,
+      value: filteredCampaigns.filter((c) =>
+        meta.match.includes(String(c.estado || 'borrador').toLowerCase())
+      ).length,
+    }));
+  }, [filteredCampaigns]);
+
+  // 2. Presupuesto en USD por campaña
+  const budgetItems = useMemo(() => {
+    return filteredCampaigns
+      .filter((c) => c.presupuesto != null && Number(c.presupuesto) > 0)
+      .slice(0, 8)
+      .map((c) => ({
+        label: c.nombre,
+        value: Number(c.presupuesto),
+        color: '#06392C',
+        meta: `Estado: ${c.estado || 'borrador'} · ${c.moneda || 'USD'}`,
+      }));
+  }, [filteredCampaigns]);
+
+  // 3. Canales más usados
+  const channelItems = useMemo(() => {
+    const counts = new Map();
+    filteredCampaigns.forEach((c) => {
+      const detail = campaignDetails[c.id] || c;
+      const canales = Array.isArray(detail?.canales) ? detail.canales : [];
+      canales.forEach((ch) => {
+        const name = typeof ch === 'string' ? ch : ch?.canal;
+        if (!name) return;
+        counts.set(name, (counts.get(name) || 0) + 1);
+      });
+    });
+    return Array.from(counts.entries())
+      .map(([label, value]) => ({ label, value, color: '#CD9BFF' }))
+      .sort((a, b) => b.value - a.value);
+  }, [filteredCampaigns, campaignDetails]);
+
+  // 4. Uso de Agentes IA y consumo
+  const agentItems = useMemo(() => {
+    const scoped = selectedCampaignId
+      ? executions.filter((ex) => {
+          const p = ex.parametros_json || {};
+          return p.campanaId === selectedCampaignId || p.campana_id === selectedCampaignId;
+        })
+      : executions;
+
+    const map = new Map();
+    scoped.forEach((ex) => {
+      const name = ex.agente || 'agente';
+      const prev = map.get(name) || { count: 0, latencySum: 0, latencyCount: 0, tokens: 0 };
+      prev.count += 1;
+      if (typeof ex.latencia_ms === 'number') {
+        prev.latencySum += ex.latencia_ms;
+        prev.latencyCount += 1;
+      }
+      const tIn = Number(ex.tokens_entrada || 0);
+      const tOut = Number(ex.tokens_salida || 0);
+      prev.tokens += tIn + tOut;
+      map.set(name, prev);
+    });
+
+    return Array.from(map.entries())
+      .map(([label, stat]) => {
+        const avgMs = stat.latencyCount > 0 ? Math.round(stat.latencySum / stat.latencyCount) : 0;
+        return {
+          label,
+          value: stat.count,
+          color: '#06392C',
+          meta: `Latencia prom: ${formatNumber(avgMs)} ms · Tokens totales: ${formatNumber(stat.tokens)}`,
+        };
+      })
+      .sort((a, b) => b.value - a.value);
+  }, [executions, selectedCampaignId]);
+
+  // 5. Balance del Mapa de Ecos (GEO)
+  const echoBalance = useMemo(() => {
+    const nodes = Array.isArray(echoMap?.nodes) ? echoMap.nodes : [];
+    const edges = Array.isArray(echoMap?.edges) ? echoMap.edges : [];
+    if (nodes.length === 0) return [];
+
+    const connectedSourceIds = new Set(edges.map((e) => e.source || e.from || e.origen));
+    let propio = 0;
+    let terceros = 0;
+    let huecos = 0;
+
+    nodes.forEach((n) => {
+      const tipo = String(n.tipo || n.type || '').toLowerCase();
+      if (tipo === 'marca' || n.es_propia) {
+        propio += 1;
+      } else if (tipo === 'respuesta' || tipo === 'mencion' || tipo === 'competidor' || tipo === 'fuente') {
+        terceros += 1;
+      } else if (tipo === 'consulta') {
+        if (connectedSourceIds.has(n.id)) propio += 1;
+        else huecos += 1;
+      } else {
+        huecos += 1;
+      }
+    });
+
+    return [
+      { label: 'Eco propio / consultas con evidencia', value: propio, color: '#06392C' },
+      { label: 'Terceros / respuestas e IA', value: terceros, color: '#CD9BFF' },
+      { label: 'Huecos editoriales sin cobertura', value: huecos, color: '#151519' },
+    ];
+  }, [echoMap]);
+
+  // 6. Admin: Carga del equipo (completadas vs pendientes)
+  const workloadChart = useMemo(() => {
+    if (!isAdmin) return [];
+    return teamWorkload.map((m) => ({
+      id: m.usuario_id,
+      nombre: m.nombre,
+      rol: m.rol,
+      completadas: Number(m.tareas?.completadas || 0),
+      pendientes: Number(m.tareas?.pendientes || 0),
+    }));
+  }, [isAdmin, teamWorkload]);
+
+  // 7. Admin: Actividad del equipo por miembro y tipo
+  const activityByMember = useMemo(() => {
+    if (!isAdmin || teamActivity.length === 0) return [];
+    const map = new Map();
+    teamActivity.forEach((ev) => {
+      const key = ev.usuario_nombre || 'Sistema';
+      const prev = map.get(key) || { label: key, value: 0, types: new Set() };
+      prev.value += 1;
+      if (ev.tipo) prev.types.add(ev.tipo);
+      map.set(key, prev);
+    });
+    return Array.from(map.values())
+      .map((item) => ({
+        label: item.label,
+        value: item.value,
+        color: '#06392C',
+        meta: `Tipos: ${Array.from(item.types).join(', ')}`,
+      }))
+      .sort((a, b) => b.value - a.value);
+  }, [isAdmin, teamActivity]);
+
+  return (
+    <AppLayout>
+      <div className="container dash-container">
+        <section className="dash-header">
+          <div>
+            <div className="eyebrow">
+              <BarChart3 size={15} /> ANALÍTICA VISUAL EN TIEMPO REAL · {orgName}
+            </div>
+            <h1 className="dash-title">Gráficos</h1>
+            <p className="dash-subtitle">
+              Visualización directa de campañas, canales, consumo de IA, Mapa de Ecos y equipo desde
+              PostgreSQL.
+            </p>
+          </div>
+
+          <div className="charts-filter-box">
+            <label htmlFor="charts-campaign-filter" className="form-label">
+              Filtrar por campaña
+            </label>
+            <select
+              id="charts-campaign-filter"
+              className="form-input"
+              value={selectedCampaignId}
+              onChange={(e) => setSelectedCampaignId(e.target.value)}
+            >
+              <option value="">Todas las campañas ({campaigns.length})</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+
+        {error && (
+          <div className="form-alert form-alert-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <p className="hero-note">Cargando datos reales de {orgName}...</p>
+        ) : (
+          <div className="charts-grid">
+            {/* 1. Campañas por estado */}
+            <article className="card">
+              <div className="eyebrow">
+                <Megaphone size={15} /> Campañas por estado
+              </div>
+              {filteredCampaigns.length === 0 ? (
+                <div className="dash-empty">
+                  <p className="card-text">No hay campañas registradas en esta selección.</p>
+                  <Link to="/campanas" className="btn btn-primary btn-pill">
+                    Crear campaña <ArrowRight size={15} />
+                  </Link>
+                </div>
+              ) : (
+                <SvgDonut segments={statusSegments} total={filteredCampaigns.length} />
+              )}
+            </article>
+
+            {/* 2. Presupuesto por campaña (USD) */}
+            <article className="card">
+              <div className="eyebrow">
+                <Megaphone size={15} /> Presupuesto por campaña (USD)
+              </div>
+              <SvgHorizontalBars
+                items={budgetItems}
+                unitSuffix=" USD"
+                emptyText="Ninguna campaña seleccionada tiene presupuesto numérico registrado."
+              />
+            </article>
+
+            {/* 3. Canales más usados */}
+            <article className="card">
+              <div className="eyebrow">
+                <Share2 size={15} /> Canales más usados
+              </div>
+              <SvgHorizontalBars
+                items={channelItems}
+                color="#CD9BFF"
+                emptyText="Aún no hay canales asociados a las campañas seleccionadas."
+              />
+            </article>
+
+            {/* 4. Uso de Agentes IA y consumo */}
+            <article className="card">
+              <div className="eyebrow">
+                <Bot size={15} /> Uso de Agentes IA y consumo
+              </div>
+              {!canReadExecutions ? (
+                <p className="card-text">
+                  El detalle de ejecuciones de IA está reservado para roles operativos y auditoría.
+                </p>
+              ) : (
+                <SvgHorizontalBars
+                  items={agentItems}
+                  color="#06392C"
+                  emptyText={
+                    selectedCampaignId
+                      ? 'Sin ejecuciones de agentes IA vinculadas a esta campaña.'
+                      : 'Aún no hay ejecuciones de agentes IA registradas.'
+                  }
+                />
+              )}
+            </article>
+
+            {/* 5. Balance del Mapa de Ecos (GEO) */}
+            <article className="card" style={{ background: '#EFE9DC' }}>
+              <div className="eyebrow">
+                <Radar size={15} /> Balance del Mapa de Ecos (GEO)
+              </div>
+              <SvgHorizontalBars
+                items={echoBalance}
+                emptyText="El Mapa de Ecos está en 0. Crea consultas en GEO y Competencia para ver la distribución."
+              />
+            </article>
+
+            {/* 6. Solo Admin: Carga del equipo */}
+            {isAdmin && (
+              <article className="card">
+                <div className="eyebrow">
+                  <Users size={15} /> Carga del equipo (Admin)
+                </div>
+                {workloadChart.length === 0 ? (
+                  <p className="card-text">No hay miembros activos registrados.</p>
+                ) : (
+                  <div className="charts-grouped-list">
+                    {workloadChart.map((m) => {
+                      const maxTask = Math.max(
+                        ...workloadChart.map((w) => Math.max(w.completadas, w.pendientes)),
+                        1
+                      );
+                      const compPct = Math.round((m.completadas / maxTask) * 100);
+                      const pendPct = Math.round((m.pendientes / maxTask) * 100);
+                      return (
+                        <div key={m.id} className="charts-grouped-row">
+                          <div className="charts-bar-head">
+                            <strong>{m.nombre}</strong>
+                            <span className="status-pill status-pill-lilac">{m.rol}</span>
+                          </div>
+                          <div className="charts-grouped-bars">
+                            <span className="hero-note">Completadas ({m.completadas})</span>
+                            <svg viewBox="0 0 320 12" className="charts-bar-svg" preserveAspectRatio="none">
+                              <rect x="0" y="1" width="320" height="10" rx="5" fill="#E5DEC9" />
+                              <rect x="0" y="1" width={(320 * compPct) / 100} height="10" rx="5" fill="#06392C" />
+                            </svg>
+                            <span className="hero-note">Pendientes ({m.pendientes})</span>
+                            <svg viewBox="0 0 320 12" className="charts-bar-svg" preserveAspectRatio="none">
+                              <rect x="0" y="1" width="320" height="10" rx="5" fill="#E5DEC9" />
+                              <rect x="0" y="1" width={(320 * pendPct) / 100} height="10" rx="5" fill="#CD9BFF" />
+                            </svg>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </article>
+            )}
+
+            {/* 7. Solo Admin: Actividad del equipo */}
+            {isAdmin && (
+              <article className="card charts-span-full">
+                <div className="eyebrow">
+                  <Activity size={15} /> Actividad del equipo (Admin)
+                </div>
+                {activityLoading ? (
+                  <p className="hero-note">Actualizando actividad por campaña...</p>
+                ) : (
+                  <SvgHorizontalBars
+                    items={activityByMember}
+                    color="#06392C"
+                    unitSuffix=" acciones"
+                    emptyText="No hay acciones registradas del equipo para el filtro seleccionado."
+                  />
+                )}
+              </article>
+            )}
+          </div>
+        )}
+      </div>
+    </AppLayout>
+  );
+}
