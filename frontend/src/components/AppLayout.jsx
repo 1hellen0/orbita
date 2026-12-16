@@ -34,8 +34,8 @@ export default function AppLayout({ children }) {
     { to: '/chat', label: 'Asistente Órbita', icon: MessageSquare },
     { to: '/graficos', label: 'Gráficos', icon: BarChart3 },
     { to: '/historial', label: 'Historial', icon: History },
-    ...(isAdmin ? [{ to: '/equipo', label: 'Equipo y Roles', icon: Users }] : []),
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría', icon: ClipboardCheck }] : []),
+    ...(isAdmin ? [{ to: '/equipo', label: 'Equipo y Roles', icon: Users }] : []),
   ];
 
   const handleLogout = () => {
