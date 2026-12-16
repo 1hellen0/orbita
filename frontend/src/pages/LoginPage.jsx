@@ -29,12 +29,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleFillDemo = () => {
-    setError('');
-    setCorreo('admin.demo@orbita.example');
-    setPassword('password');
-  };
-
   return (
     <div className="base-page">
       <header className="site-header">
@@ -73,16 +67,8 @@ export default function LoginPage() {
               </div>
               <p className="login-roles-text">
                 Cada cuenta accede únicamente a los módulos y acciones permitidos para su rol
-                asignado: <strong>administrador</strong>, <strong>analista</strong>,{' '}
-                <strong>cliente</strong> o <strong>auditor</strong>.
+                asignado.
               </p>
-              <button
-                type="button"
-                className="login-demo-btn"
-                onClick={handleFillDemo}
-              >
-                Rellenar credenciales demo (seed)
-              </button>
             </div>
           </div>
 
