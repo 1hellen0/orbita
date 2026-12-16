@@ -214,39 +214,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 3b. Tarjeta QR para abrir en móvil */}
-        <section className="section-tight" aria-labelledby="mobile-qr-title">
-          <div className="container">
-            <div className="mobile-qr-card">
-              <div className="mobile-qr-copy">
-                <div className="eyebrow">
-                  <QrCode size={15} />
-                  Móvil
-                </div>
-                <h2 id="mobile-qr-title" className="mobile-qr-title">
-                  Ábrelo en tu móvil
-                </h2>
-                <p className="mobile-qr-sub">
-                  Escanea el código QR para probar Órbita desde tu teléfono.
-                </p>
-                <a className="mobile-qr-link" href={mobileQrUrl} target="_blank" rel="noopener noreferrer">
-                  {mobileQrUrl.replace(/^https?:\/\//, '')}
-                </a>
-              </div>
-              <div className="mobile-qr-code" role="img" aria-label={`Código QR que enlaza a ${mobileQrUrl}`}>
-                {qrDataUrl ? (
-                  <img
-                    src={qrDataUrl}
-                    alt={`Código QR para abrir ${mobileQrUrl}`}
-                    width={164}
-                    height={164}
-                  />
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* 4. Problema (3 preguntas) */}
         <section className="section">
           <div className="container">
@@ -460,6 +427,39 @@ export default function LandingPage() {
               <Link to="/legal" className="btn btn-secondary">
                 Privacidad y términos
               </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 11. Tarjeta QR para abrir en móvil */}
+        <section className="section-tight" aria-labelledby="mobile-qr-title">
+          <div className="container">
+            <div className="mobile-qr-card">
+              <div className="mobile-qr-copy">
+                <div className="eyebrow">
+                  <QrCode size={15} />
+                  Móvil
+                </div>
+                <h2 id="mobile-qr-title" className="mobile-qr-title">
+                  Ábrelo en tu móvil
+                </h2>
+                <p className="mobile-qr-sub">
+                  Escanea el código QR para probar Órbita desde tu teléfono.
+                </p>
+                <a className="mobile-qr-link" href={mobileQrUrl} target="_blank" rel="noopener noreferrer">
+                  {mobileQrUrl.replace(/^https?:\/\//, '')}
+                </a>
+              </div>
+              <div className="mobile-qr-code" role="img" aria-label={`Código QR que enlaza a ${mobileQrUrl}`}>
+                {qrDataUrl ? (
+                  <img
+                    src={qrDataUrl}
+                    alt={`Código QR para abrir ${mobileQrUrl}`}
+                    width={164}
+                    height={164}
+                  />
+                ) : null}
+              </div>
             </div>
           </div>
         </section>
