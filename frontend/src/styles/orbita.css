@@ -4482,3 +4482,65 @@ img {
     justify-content: center;
   }
 }
+
+@media (min-width: 901px) {
+  .login-single-viewport {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .login-single-viewport .header-inner {
+    min-height: 58px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .login-single-viewport .base-main {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    padding: 18px 0;
+  }
+
+  .login-single-viewport .auth-grid {
+    align-items: center;
+    gap: 36px;
+  }
+
+  .login-single-viewport .contact-title {
+    font-size: clamp(1.9rem, 2.8vw, 2.5rem);
+    margin-bottom: 10px;
+  }
+
+  .login-single-viewport .contact-lead {
+    margin-bottom: 16px;
+  }
+
+  .login-single-viewport .login-roles-card {
+    padding: 14px 18px;
+  }
+
+  .login-single-viewport .login-card {
+    padding: 20px 24px;
+  }
+
+  .login-single-viewport .login-card-header {
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  .login-single-viewport .contact-form {
+    gap: 12px;
+  }
+
+  .login-single-viewport .login-card-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+
+  .login-single-viewport .site-footer {
+    padding: 14px 0;
+  }
+}
