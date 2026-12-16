@@ -90,6 +90,9 @@ describe('CRUD completitud: Editar y Eliminar en Campañas, Tareas, Metas, Métr
       if (sql.includes('DELETE FROM campanas')) {
         return { rows: [{ id: campId, nombre: 'Campaña Editada' }] };
       }
+      if (sql.includes('DELETE FROM consultas_geo')) {
+        return { rows: [{ id: queryId }] };
+      }
       return { rows: [] };
     });
 
@@ -245,5 +248,39 @@ describe('CRUD completitud: Editar y Eliminar en Campañas, Tareas, Metas, Métr
       expect(rB.status).toBe(403);
       expect(rC.status).toBe(403);
     }
+  });
+
+  test('analista elimina consulta GEO con respuestas, menciones y fuentes en transacción y responde 200', async () => {
+    const executedSql = [];
+
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        return { rows: [{ id: 'm2', organizacion_id: orgId, usuario_id: analystId, rol: 'analista', activo: true }] };
+      }
+      return { rows: [] };
+    });
+
+    mockClient.query.mockImplementation(async (sql) => {
+      executedSql.push(sql.replace(/\s+/g, ' ').trim());
+      if (sql.includes('DELETE FROM consultas_geo')) {
+        return { rows: [{ id: queryId }] };
+      }
+      return { rows: [] };
+    });
+
+    const analystToken = signFor(analystId, 'analista');
+    const res = await request(app)
+      .delete(`/api/geo/queries/${queryId}`)
+      .set('Authorization', `Bearer ${analystToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ deleted: true, id: queryId });
+    expect(executedSql[0]).toBe('BEGIN');
+    expect(executedSql.some((s) => s.includes('DELETE FROM menciones_geo'))).toBe(true);
+    expect(executedSql.some((s) => s.includes('DELETE FROM fuentes_citadas_geo'))).toBe(true);
+    expect(executedSql.some((s) => s.includes('DELETE FROM respuestas_geo'))).toBe(true);
+    expect(executedSql.some((s) => s.includes('DELETE FROM consultas_geo'))).toBe(true);
+    expect(executedSql[executedSql.length - 1]).toBe('COMMIT');
   });
 });
