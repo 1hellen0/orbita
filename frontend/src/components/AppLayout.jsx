@@ -13,6 +13,7 @@ import {
   MessageSquare,
   ClipboardCheck,
   BarChart3,
+  Users,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +23,7 @@ export default function AppLayout({ children }) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const isAdmin = user?.rol === 'administrador';
   const canViewAudit = user?.rol === 'administrador' || user?.rol === 'auditor';
   const orgLabel = user?.organizacion_nombre || 'Mi organización';
 
@@ -32,6 +34,7 @@ export default function AppLayout({ children }) {
     { to: '/chat', label: 'Asistente Órbita', icon: MessageSquare },
     { to: '/graficos', label: 'Gráficos', icon: BarChart3 },
     { to: '/historial', label: 'Historial', icon: History },
+    ...(isAdmin ? [{ to: '/equipo', label: 'Equipo y Roles', icon: Users }] : []),
     ...(canViewAudit ? [{ to: '/auditoria', label: 'Auditoría', icon: ClipboardCheck }] : []),
   ];
 
