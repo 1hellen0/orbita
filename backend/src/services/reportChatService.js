@@ -81,6 +81,21 @@ async function createReport({ organizacionId, creadoPor, payload }) {
   });
 }
 
+async function deleteConversation({ organizacionId, id, usuarioId, rol }) {
+  const conv = await reportChatModel.getConversationById(organizacionId, id);
+  if (!conv) {
+    throw createError(404, 'Conversación no encontrada en esta organización.');
+  }
+  if (rol === 'cliente' && conv.usuario_id !== usuarioId) {
+    throw createError(403, 'Solo puedes eliminar tus propias conversaciones.');
+  }
+  const deleted = await reportChatModel.deleteConversationTransaction(organizacionId, id);
+  if (!deleted) {
+    throw createError(404, 'Conversación no encontrada en esta organización.');
+  }
+  return { deleted: true, id: deleted.id };
+}
+
 async function deleteReport({ organizacionId, id }) {
   const deleted = await reportChatModel.deleteReport(organizacionId, id);
   if (!deleted) {
@@ -93,6 +108,7 @@ module.exports = {
   listConversations,
   createConversation,
   listMessages,
+  deleteConversation,
   listReports,
   createReport,
   deleteReport,

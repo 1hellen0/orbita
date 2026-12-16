@@ -283,4 +283,56 @@ describe('CRUD completitud: Editar y Eliminar en Campañas, Tareas, Metas, Métr
     expect(executedSql.some((s) => s.includes('DELETE FROM consultas_geo'))).toBe(true);
     expect(executedSql[executedSql.length - 1]).toBe('COMMIT');
   });
+
+  test('DELETE /api/chat/conversations/:id elimina mensajes e informes en transacción (200), devuelve 404 si no existe y 403 a auditor', async () => {
+    const convId = '90000000-0000-4000-8000-000000000099';
+    const executedSql = [];
+
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM tokens_revocados')) return { rows: [] };
+      if (sql.includes('FROM miembros_organizacion') && sql.includes('LIMIT 1')) {
+        const uid = params[0];
+        const rol = uid === auditorId ? 'auditor' : 'analista';
+        return { rows: [{ id: 'm-chat', organizacion_id: orgId, usuario_id: uid, rol, activo: true }] };
+      }
+      if (sql.includes('FROM conversaciones')) {
+        return params[1] === convId
+          ? { rows: [{ id: convId, organizacion_id: orgId, usuario_id: analystId }] }
+          : { rows: [] };
+      }
+      return { rows: [] };
+    });
+
+    mockClient.query.mockImplementation(async (sql) => {
+      executedSql.push(sql.replace(/\s+/g, ' ').trim());
+      if (sql.includes('DELETE FROM conversaciones')) {
+        return { rows: [{ id: convId }] };
+      }
+      return { rows: [] };
+    });
+
+    const analystToken = signFor(analystId, 'analista');
+    const delOk = await request(app)
+      .delete(`/api/chat/conversations/${convId}`)
+      .set('Authorization', `Bearer ${analystToken}`);
+
+    expect(delOk.status).toBe(200);
+    expect(delOk.body).toEqual({ deleted: true, id: convId });
+    expect(executedSql[0]).toBe('BEGIN');
+    expect(executedSql.some((s) => s.includes('DELETE FROM informes'))).toBe(true);
+    expect(executedSql.some((s) => s.includes('DELETE FROM mensajes_chat'))).toBe(true);
+    expect(executedSql.some((s) => s.includes('DELETE FROM conversaciones'))).toBe(true);
+    expect(executedSql[executedSql.length - 1]).toBe('COMMIT');
+
+    const delMissing = await request(app)
+      .delete('/api/chat/conversations/90000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(delMissing.status).toBe(404);
+
+    const auditorToken = signFor(auditorId, 'auditor');
+    const delForbidden = await request(app)
+      .delete(`/api/chat/conversations/${convId}`)
+      .set('Authorization', `Bearer ${auditorToken}`);
+    expect(delForbidden.status).toBe(403);
+  });
 });

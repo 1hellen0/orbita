@@ -170,6 +170,7 @@ export const conversationsApi = {
   create: (payload) => api.post('/conversations', payload),
   listMessages: (id) => api.get(`/conversations/${id}/messages`),
   sendMessage: (id, payload) => api.post(`/conversations/${id}/messages`, payload),
+  delete: (id) => api.delete(`/conversations/${id}`),
 };
 
 export const reportsApi = {
