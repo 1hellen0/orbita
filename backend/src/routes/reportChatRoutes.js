@@ -42,6 +42,20 @@ router.post(
   validateBody([{ field: 'contenido', required: true, type: 'string', minLength: 1 }]),
   reportChatController.postMessage
 );
+router.delete(
+  '/conversations/:id',
+  authJwt,
+  requireRole(...CHAT_WRITE_ROLES),
+  requireOrgMembership,
+  reportChatController.deleteConversation
+);
+router.delete(
+  '/chat/conversations/:id',
+  authJwt,
+  requireRole(...CHAT_WRITE_ROLES),
+  requireOrgMembership,
+  reportChatController.deleteConversation
+);
 
 router.get(
   '/reports',

@@ -11,8 +11,10 @@ import {
   MessageSquare,
   ListPlus,
   Check,
+  Trash2,
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
+import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { campaignsApi, conversationsApi, agentsApi, reportsApi } from '../services/api';
 
@@ -178,6 +180,8 @@ export default function ChatPage() {
   const [taskDraftTitle, setTaskDraftTitle] = useState('');
   const [savingTask, setSavingTask] = useState(false);
   const [savedTaskMsgIds, setSavedTaskMsgIds] = useState({});
+  const [convToDelete, setConvToDelete] = useState(null);
+  const [deletingConv, setDeletingConv] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -495,15 +499,27 @@ export default function ChatPage() {
               ) : (
                 <div className="chat-conv-list">
                   {conversations.map((conv) => (
-                    <button
-                      key={conv.id}
-                      type="button"
-                      className={`chat-conv-item ${activeConvId === conv.id ? 'active' : ''}`}
-                      onClick={() => setActiveConvId(conv.id)}
-                    >
-                      <MessageSquare size={14} />
-                      <span>{conv.titulo || 'Conversación'}</span>
-                    </button>
+                    <div key={conv.id} className="chat-conv-row">
+                      <button
+                        type="button"
+                        className={`chat-conv-item ${activeConvId === conv.id ? 'active' : ''}`}
+                        onClick={() => setActiveConvId(conv.id)}
+                      >
+                        <MessageSquare size={14} style={{ flexShrink: 0 }} />
+                        <span className="chat-conv-title">{conv.titulo || 'Conversación'}</span>
+                      </button>
+                      {canChat && (
+                        <button
+                          type="button"
+                          className="chat-conv-delete-btn"
+                          title={`Eliminar "${conv.titulo || 'Conversación'}"`}
+                          aria-label={`Eliminar conversación ${conv.titulo || 'Conversación'}`}
+                          onClick={() => setConvToDelete(conv)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}
@@ -814,6 +830,45 @@ export default function ChatPage() {
           </section>
         </div>
       </div>
+
+      <ConfirmModal
+        open={Boolean(convToDelete)}
+        title="Eliminar conversación"
+        message={`¿Seguro que deseas eliminar "${convToDelete?.titulo || 'Conversación'}"? Se borrarán también sus mensajes guardados.`}
+        confirmLabel="Sí, eliminar"
+        loading={deletingConv}
+        onCancel={() => {
+          if (!deletingConv) setConvToDelete(null);
+        }}
+        onConfirm={async () => {
+          if (!convToDelete || deletingConv) return;
+          setDeletingConv(true);
+          setError('');
+          try {
+            await conversationsApi.delete(convToDelete.id);
+            const remaining = conversations.filter((c) => c.id !== convToDelete.id);
+            setConversations(remaining);
+            if (activeConvId === convToDelete.id) {
+              const nextId = remaining[0]?.id || null;
+              setActiveConvId(nextId);
+              if (!nextId) {
+                setMessages([]);
+                try {
+                  localStorage.removeItem(activeConvStorageKey);
+                } catch (_e) {
+                  // Ignore storage errors
+                }
+              }
+            }
+            setConvToDelete(null);
+          } catch (err) {
+            setError(err.message || 'No se pudo eliminar la conversación.');
+            setConvToDelete(null);
+          } finally {
+            setDeletingConv(false);
+          }
+        }}
+      />
     </AppLayout>
   );
 }
