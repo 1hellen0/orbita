@@ -14,7 +14,6 @@ import {
   QrCode,
 } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
-import MobileQrModal from '../components/MobileQrModal';
 import { useAuth } from '../context/AuthContext';
 import heroStudioImg from '../assets/hero-studio.png';
 
@@ -31,7 +30,6 @@ function getMobileQrUrl() {
 export default function LandingPage() {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const mobileQrUrl = getMobileQrUrl();
 
@@ -433,19 +431,9 @@ export default function LandingPage() {
             <a href="#por-que-orbita">Por qué Órbita</a>
             <Link to="/legal">Privacidad y términos</Link>
             <Link to="/login">Iniciar sesión</Link>
-            <button
-              type="button"
-              className="qr-trigger-desktop"
-              onClick={() => setQrOpen(true)}
-            >
-              <QrCode size={15} />
-              Ver en móvil (QR)
-            </button>
           </div>
         </div>
       </footer>
-
-      <MobileQrModal open={qrOpen} onClose={() => setQrOpen(false)} />
     </div>
   );
 }
