@@ -13,6 +13,7 @@ import GeoCompetitorsPage from './pages/GeoCompetitorsPage';
 import CampaignsPage from './pages/CampaignsPage';
 import AuditGovernancePage from './pages/AuditGovernancePage';
 import ChartsPage from './pages/ChartsPage';
+import TeamManagementPage from './pages/TeamManagementPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 export default function App() {
@@ -78,6 +79,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <ChartsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/equipo"
+        element={
+          <ProtectedRoute allowedRoles={['administrador']}>
+            <TeamManagementPage />
           </ProtectedRoute>
         }
       />
