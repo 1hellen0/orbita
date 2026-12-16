@@ -4171,11 +4171,19 @@ img {
 .charts-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 20px;
 }
 
-.charts-span-full {
+.charts-span-full,
+.charts-card-wide {
   grid-column: 1 / -1;
+}
+
+.charts-agents-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 22px;
 }
 
 .charts-donut-wrap {
@@ -4274,6 +4282,12 @@ img {
 
 @media (max-width: 900px) {
   .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .charts-agents-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
