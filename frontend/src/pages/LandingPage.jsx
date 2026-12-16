@@ -28,25 +28,6 @@ function getMobileQrUrl() {
   return PUBLIC_APP_URL;
 }
 
-const FAQS = [
-  {
-    q: '¿Órbita garantiza que mi marca aparecerá en respuestas de inteligencia artificial?',
-    a: 'No. Órbita observa y registra respuestas reales con su fecha, modelo y fuente citada, pero no promete manipular modelos de terceros ni garantizar menciones.',
-  },
-  {
-    q: '¿La inteligencia artificial ejecuta cambios o campañas automáticamente?',
-    a: 'No. Cada diagnóstico, recomendación o medida de contingencia se presenta como sugerencia respaldada en evidencia y requiere revisión y aprobación humana.',
-  },
-  {
-    q: '¿Cómo protege Órbita la privacidad y los datos de cada organización?',
-    a: 'Cada organización trabaja en un espacio privado aislado con control de acceso por rol, contraseñas cifradas con bcrypt, tokens JWT con expiración y flujo de eliminación/anonimización alineado a la Ley N.° 8968 de Costa Rica.',
-  },
-  {
-    q: '¿Qué diferencia a Órbita de un tablero de métricas tradicional?',
-    a: 'Conecta el ciclo completo de campañas (antes, durante y después) con el Observatorio GEO y el Mapa de Ecos, separando siempre el dato observado de la interpretación de la IA.',
-  },
-];
-
 export default function LandingPage() {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -390,30 +371,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 9. Preguntas Frecuentes (bloque oscuro #151519) */}
-        <section className="faq-section">
-          <div className="container">
-            <div className="eyebrow" style={{ color: '#E6FF3A' }}>
-              Preguntas frecuentes
-            </div>
-            <h2 className="section-heading" style={{ color: '#F5F0E6' }}>
-              Transparencia sobre lo que Órbita hace y no hace
-            </h2>
-            <p className="section-sub">
-              Cada resultado se respalda en fuentes y fechas; nunca prometemos control sobre respuestas externas.
-            </p>
-            <div className="faq-list">
-              {FAQS.map((item) => (
-                <article key={item.q} className="faq-item">
-                  <h3 className="faq-q">{item.q}</h3>
-                  <p className="faq-a">{item.a}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 10. Cierre CTA */}
+        {/* 9. Cierre CTA */}
         <section className="closing-cta">
           <div className="container">
             <h2 className="section-heading">Convierte señales dispersas en decisiones con evidencia</h2>
