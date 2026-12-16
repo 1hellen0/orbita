@@ -526,7 +526,18 @@ export default function ChartsPage() {
               )}
             </article>
 
-            {/* 2. Presupuesto por campaña (USD) */}
+            {/* 2. Balance del Mapa de Ecos (GEO) */}
+            <article className="card" style={{ background: '#EFE9DC' }}>
+              <div className="eyebrow">
+                <Radar size={15} /> Balance del Mapa de Ecos (GEO)
+              </div>
+              <SvgHorizontalBars
+                items={echoBalance}
+                emptyText="El Mapa de Ecos está en 0. Crea consultas en GEO y Competencia para ver la distribución."
+              />
+            </article>
+
+            {/* 3. Presupuesto por campaña (USD) */}
             <article className="card">
               <div className="eyebrow">
                 <Megaphone size={15} /> Presupuesto por campaña (USD)
@@ -538,7 +549,7 @@ export default function ChartsPage() {
               />
             </article>
 
-            {/* 3. Canales más usados */}
+            {/* 4. Canales más usados */}
             <article className="card">
               <div className="eyebrow">
                 <Share2 size={15} /> Canales más usados
@@ -550,7 +561,7 @@ export default function ChartsPage() {
               />
             </article>
 
-            {/* 4. Uso de Agentes IA y consumo */}
+            {/* 5. Uso de Agentes IA y consumo */}
             <article className="card charts-card-wide">
               <div className="eyebrow">
                 <Bot size={15} /> Uso de Agentes IA y consumo
@@ -627,17 +638,6 @@ export default function ChartsPage() {
                   </div>
                 </>
               )}
-            </article>
-
-            {/* 5. Balance del Mapa de Ecos (GEO) */}
-            <article className="card" style={{ background: '#EFE9DC' }}>
-              <div className="eyebrow">
-                <Radar size={15} /> Balance del Mapa de Ecos (GEO)
-              </div>
-              <SvgHorizontalBars
-                items={echoBalance}
-                emptyText="El Mapa de Ecos está en 0. Crea consultas en GEO y Competencia para ver la distribución."
-              />
             </article>
 
             {/* 6. Cumplimiento de Metas (Objetivo vs Valor actual) */}
@@ -775,9 +775,9 @@ export default function ChartsPage() {
               </article>
             )}
 
-            {/* 7. Solo Admin: Actividad del equipo */}
+            {/* 9. Solo Admin: Actividad del equipo */}
             {isAdmin && (
-              <article className="card charts-span-full">
+              <article className="card">
                 <div className="eyebrow">
                   <Activity size={15} /> Actividad del equipo (Admin)
                 </div>
