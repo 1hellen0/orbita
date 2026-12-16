@@ -101,13 +101,50 @@ async function listSources(organizacionId) {
 }
 
 async function deleteGeoQuery(organizacionId, id) {
-  const result = await db.query(
-    `DELETE FROM consultas_geo
-     WHERE organizacion_id = $1 AND id = $2
-     RETURNING id`,
-    [organizacionId, id]
-  );
-  return result.rows[0] || null;
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM menciones_geo
+       WHERE organizacion_id = $1
+         AND respuesta_id IN (
+           SELECT id FROM respuestas_geo
+           WHERE organizacion_id = $1 AND consulta_id = $2
+         )`,
+      [organizacionId, id]
+    );
+    await client.query(
+      `DELETE FROM fuentes_citadas_geo
+       WHERE organizacion_id = $1
+         AND respuesta_id IN (
+           SELECT id FROM respuestas_geo
+           WHERE organizacion_id = $1 AND consulta_id = $2
+         )`,
+      [organizacionId, id]
+    );
+    await client.query(
+      `DELETE FROM respuestas_geo
+       WHERE organizacion_id = $1 AND consulta_id = $2`,
+      [organizacionId, id]
+    );
+    const delRes = await client.query(
+      `DELETE FROM consultas_geo
+       WHERE organizacion_id = $1 AND id = $2
+       RETURNING id`,
+      [organizacionId, id]
+    );
+    if (!delRes.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query('COMMIT');
+    return delRes.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 async function deleteBrandTransaction(organizacionId, id) {
