@@ -551,7 +551,7 @@ export default function ChartsPage() {
             </article>
 
             {/* 4. Uso de Agentes IA y consumo */}
-            <article className="card">
+            <article className="card charts-card-wide">
               <div className="eyebrow">
                 <Bot size={15} /> Uso de Agentes IA y consumo
               </div>
@@ -585,7 +585,7 @@ export default function ChartsPage() {
                       Salida
                     </span>
                   </div>
-                  <div className="charts-grouped-list">
+                  <div className="charts-agents-grid">
                     {agentStats.items.map((ag) => {
                       const inPct = ag.tokensIn > 0 ? Math.max(4, Math.round((ag.tokensIn / agentStats.maxTokens) * 100)) : 0;
                       const outPct = ag.tokensOut > 0 ? Math.max(4, Math.round((ag.tokensOut / agentStats.maxTokens) * 100)) : 0;
@@ -663,7 +663,7 @@ export default function ChartsPage() {
                       Valor actual
                     </span>
                   </div>
-                  <div className="charts-grouped-list">
+                  <div className="charts-agents-grid">
                     {goalsComparison.rows.map((g) => {
                       const objPct = Math.max(4, Math.round((g.objetivo / goalsComparison.maxVal) * 100));
                       const actPct =
@@ -727,7 +727,7 @@ export default function ChartsPage() {
                 emptyText={
                   selectedCampaignId
                     ? 'Esta campaña aún no tiene métricas registradas.'
-                    : 'Aún no hay métricas registradas en metricas_campana.'
+                    : 'Aún no hay métricas de rendimiento registradas en las campañas.'
                 }
               />
             </article>
@@ -741,7 +741,7 @@ export default function ChartsPage() {
                 {workloadChart.length === 0 ? (
                   <p className="card-text">No hay miembros activos registrados.</p>
                 ) : (
-                  <div className="charts-grouped-list">
+                  <div className="charts-agents-grid">
                     {workloadChart.map((m) => {
                       const maxTask = Math.max(
                         ...workloadChart.map((w) => Math.max(w.completadas, w.pendientes)),
