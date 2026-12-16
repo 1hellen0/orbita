@@ -101,6 +101,40 @@ async function createReport({
   return result.rows[0];
 }
 
+async function deleteConversationTransaction(organizacionId, id) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM informes
+       WHERE organizacion_id = $1 AND conversacion_id = $2`,
+      [organizacionId, id]
+    );
+    await client.query(
+      `DELETE FROM mensajes_chat
+       WHERE organizacion_id = $1 AND conversacion_id = $2`,
+      [organizacionId, id]
+    );
+    const delRes = await client.query(
+      `DELETE FROM conversaciones
+       WHERE organizacion_id = $1 AND id = $2
+       RETURNING id`,
+      [organizacionId, id]
+    );
+    if (!delRes.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query('COMMIT');
+    return delRes.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function deleteReport(organizacionId, id) {
   const result = await db.query(
     `DELETE FROM informes
@@ -116,6 +150,7 @@ module.exports = {
   getConversationById,
   createConversation,
   listMessages,
+  deleteConversationTransaction,
   listReports,
   createReport,
   deleteReport,
