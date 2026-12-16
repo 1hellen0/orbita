@@ -30,7 +30,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="base-page">
+    <div className="base-page login-single-viewport">
       <header className="site-header">
         <div className="container header-inner">
           <Link to="/" aria-label="Inicio Órbita">
